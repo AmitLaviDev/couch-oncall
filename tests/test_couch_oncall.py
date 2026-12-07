@@ -537,3 +537,28 @@ def test_grok_permission_notification():
 def test_grok_subagent_and_session_end_stops_are_ignored():
     assert generic_text(normalize({**GROK_STOP, "subagentType": "explore"}, "grok")) is None
     assert generic_text(normalize({**GROK_STOP, "reason": "session_end"}, "grok")) is None
+
+
+CURSOR_STOP = {
+    "hook_event_name": "stop", "conversation_id": "c1", "workspace_roots": ["/w/shop"],
+    "status": "completed", "loop_count": 0, "user_email": "someone@example.com",
+}
+
+
+def test_cursor_stop_is_reshaped_to_claude_fields():
+    event = normalize(dict(CURSOR_STOP), "cursor")
+    assert event["hook_event_name"] == "Stop" and event["session_id"] == "c1" and event["cwd"] == "/w/shop"
+    assert generic_text(event) == "Cursor finished"
+    # Cursor's stop event carries no reply text, so summary mode has only the folder to add
+    assert hook_message(event, "summary", lambda: True, lambda t: "") == "shop: Cursor finished"
+
+
+def test_cursor_aborted_runs_and_other_events_are_ignored():
+    assert generic_text(normalize({**CURSOR_STOP, "status": "aborted"}, "cursor")) is None
+    assert generic_text(normalize({**CURSOR_STOP, "hook_event_name": "afterFileEdit"}, "cursor")) is None
+    assert generic_text(normalize({**CURSOR_STOP, "status": "error"}, "cursor")) == "Cursor finished"
+
+
+def test_cursor_without_a_workspace_still_works():
+    event = normalize({**CURSOR_STOP, "workspace_roots": []}, "cursor")
+    assert hook_message(event, "generic", lambda: True, lambda t: "") == "Cursor finished"

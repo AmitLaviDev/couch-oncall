@@ -150,6 +150,48 @@ What is different from Claude Code:
 
 Built against Grok Build's hooks guide and source; not yet run end to end.
 
+### Cursor
+
+Clone the repo somewhere permanent and add a small hook script:
+
+```bash
+git clone https://github.com/AmitLaviDev/couch-oncall ~/couch-oncall
+mkdir -p ~/.cursor/hooks
+cat > ~/.cursor/hooks/couch-oncall.sh <<'SH'
+#!/bin/sh
+# Must print nothing: Cursor reads a stop hook's output as its answer.
+uv run --quiet --no-config "$HOME/couch-oncall/scripts/couch_oncall.py" --agent cursor >/dev/null 2>&1 || true
+SH
+chmod +x ~/.cursor/hooks/couch-oncall.sh
+```
+
+Then register it in `~/.cursor/hooks.json`. If the file already exists, add
+the `stop` entry to it instead of replacing the file:
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "stop": [{ "command": "./hooks/couch-oncall.sh" }]
+  }
+}
+```
+
+For the PSN setup, ask the agent to follow `~/couch-oncall/skills/setup/SKILL.md`.
+
+What is different from Claude Code:
+
+- "Cursor finished" only. Cursor has no event for "waiting for your approval",
+  so there is no "needs you" pop-up and no
+  [approve from the couch](#approve-from-the-couch).
+- Cursor does not pass the reply text to the hook, so `summary` mode adds the
+  folder name and nothing else.
+- Cursor is a desktop app and may not see the same `PATH` as your terminal.
+  If nothing arrives, replace `uv` in the script with the full path from
+  `which uv`.
+
+Built against Cursor's hooks reference; not yet run end to end.
+
 ## What it sends, and when
 
 A message goes out when Claude finishes a turn or is waiting on a permission
