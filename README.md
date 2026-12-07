@@ -18,6 +18,7 @@
   <a href="#install">Install</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#what-it-sends-and-when">What it sends</a> ·
+  <a href="#approve-from-the-couch">Approve from the couch</a> ·
   <a href="#token-renewal">Token renewal</a> ·
   <a href="#caveats">Caveats</a> ·
   <a href="#disclaimer">Disclaimer</a>
@@ -35,7 +36,7 @@ game, the same way it shows a message from a friend.
 ## How it works
 
 <p align="center">
-  <img src="assets/how-it-works.svg" alt="Claude Code fires a hook; couch-oncall checks you are online on a PS5 and sends a PSN message from your helper account; your PS5 shows a pop-up over the game" width="820">
+  <img src="assets/how-it-works.svg" alt="Claude Code fires a hook; couch-oncall checks you are online on a PS5 and sends a PSN message from your helper account; your PS5 shows a pop-up over the game; optionally you reply yes or no and the answer goes back to Claude Code" width="820">
 </p>
 
 A PS5 only shows pop-ups for messages from someone else, so a second, free PSN
@@ -49,6 +50,12 @@ away, so it never slows Claude down.
 - A PS5 and your normal PSN account
 - A second, free PSN account that does the sending (the setup walks you
   through it)
+
+**Platforms.** Tested on macOS only. Linux should work apart from the
+"token expired" notice, which uses a macOS command, but nobody has tried it.
+Windows is not supported yet: the hook command and the background worker rely
+on Unix shell and process features. The PlayStation side is plain Python, so
+a port is possible; it needs someone with a Windows machine to test it.
 
 ## Install
 
@@ -102,6 +109,58 @@ To switch:
 echo summary > ~/.couch-oncall-mode   # opt in to summaries
 rm ~/.couch-oncall-mode               # back to generic
 ```
+
+## Approve from the couch
+
+When you really want to talk, go to Claude. For approvals, you can also reply
+from the PS5.
+
+With approvals switched on, a permission prompt becomes a question on your TV:
+
+```
+Bash: git push origin main - reply yes or no
+```
+
+Reply `yes` (or `y`) and Claude Code runs it. Reply `no` (or `n`) and Claude is
+told it was denied. The dialog on your computer stays open the whole time, and
+whichever answer comes first wins.
+
+It is **off by default**. To switch it on or off:
+
+```bash
+echo on > ~/.couch-oncall-approvals   # allow approvals from the PS5
+rm ~/.couch-oncall-approvals          # back to notifications only
+```
+
+How it behaves:
+
+- **You see what you approve.** A shell command is shown in full. If it does
+  not fit on one line of the pop-up, or contains line breaks or invisible
+  characters, no question is sent and you get the normal `Claude needs you`
+  pop-up instead.
+- **File edits show the path only**, for example `Edit: src/app.py`. The
+  change itself is not visible from the console, so a `yes` there is a blind
+  yes. Approve edits at your computer if you want to see them first.
+- **Other tools are never offered** for approval from the PS5.
+- **Only your main account counts**, and only a reply sent after the question.
+  Anything other than yes or no is ignored.
+- **A `yes` approves that one action**, never "always allow".
+- **No reply within three minutes** changes nothing; the dialog on your
+  computer is still waiting.
+- **One question at a time.** If a second session needs approval while a
+  question is pending, it only notifies.
+- **Only while you are online on a PS5**, like notifications.
+
+Two things to weigh before switching it on:
+
+- The command text or file path is sent through PlayStation Network, in every
+  project where the plugin is active.
+- Anyone who can send messages from your main PSN account can approve commands
+  on your computer. Protect that account accordingly.
+
+Free-text replies ("yes, and also add tests") are not supported. Claude does
+not treat text relayed by a plugin as coming from you, which is the right
+call, so anything beyond yes or no still happens at the keyboard.
 
 ## Token renewal
 

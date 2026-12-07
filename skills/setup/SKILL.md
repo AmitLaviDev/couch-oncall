@@ -84,7 +84,22 @@ themselves in step 4.
    For summary run `echo summary > ~/.couch-oncall-mode`; for generic run
    `rm -f ~/.couch-oncall-mode`.
 
-8. **Wrap up.** Tell them:
+8. **Approvals from the PS5 (optional).** Explain it and ask whether they want
+   it; the default is off.
+   - With it on, a permission prompt is sent to the PS5 as a question such as
+     `Bash: git push origin main - reply yes or no`, and replying `yes` or
+     `no` from the console answers it. The dialog on the computer stays open;
+     the first answer wins.
+   - Say the trade-offs plainly: the command text or file path goes through
+     Sony; file edits show only the path, so approving one is a blind yes; and
+     anyone who can send messages from their main PSN account could approve
+     commands on this computer.
+
+   To switch it on run `echo on > ~/.couch-oncall-approvals`; for off run
+   `rm -f ~/.couch-oncall-approvals`. `SCRIPT --check` shows the current
+   state on its `approve from the PS5:` line.
+
+9. **Wrap up.** Tell them:
    - Messages arrive only while their main account is online on a PS5.
    - The token lasts about two months. A Mac notification will say when it
      has expired; rerunning this setup fixes it.

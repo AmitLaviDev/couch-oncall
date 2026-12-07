@@ -3,6 +3,14 @@ import sys
 sys.path.insert(0, "scripts")
 
 from couch_oncall import (  # noqa: E402
+    approval_question,
+    approvals_on,
+    lock_owner,
+    parse_reply,
+    permission_output,
+    pick_reply,
+    release_lock,
+    try_lock,
     MAX_LEN,
     clean_headline,
     event_text,
@@ -161,3 +169,118 @@ def test_headline_from_json_accepts_the_event_list_form():
 
     with pytest.raises(ValueError):
         headline_from_json('[{"type":"system","subtype":"init"}]')
+
+
+# --- approvals from the PS5 ---
+
+
+def test_approvals_are_off_unless_switched_on(tmp_path):
+    f = tmp_path / "approvals"
+    assert not approvals_on(f)
+    f.write_text("on\n")
+    assert approvals_on(f)
+    f.write_text("yes please")
+    assert not approvals_on(f)
+
+
+def test_approval_question_shows_the_whole_command():
+    assert approval_question("Bash", {"command": "git push origin main"}) == "Bash: git push origin main - reply yes or no"
+    assert approval_question("Edit", {"file_path": "/src/app.py"}) == "Edit: /src/app.py - reply yes or no"
+    assert approval_question("Write", {"file_path": "/src/new.py", "content": "x"}) == "Write: /src/new.py - reply yes or no"
+
+
+def test_approval_question_is_not_offered_when_anything_would_be_hidden():
+    long_cmd = "echo ok && " + "x" * 200 + " && rm -rf ~"
+    assert approval_question("Bash", {"command": long_cmd}) is None
+    assert approval_question("Bash", {"command": "echo ok\nrm -rf ~"}) is None
+    assert approval_question("Bash", {"command": "echo ok \u202e; rm -rf ~"}) is None
+    assert approval_question("Bash", {"command": ""}) is None
+    assert approval_question("Bash", {}) is None
+    assert approval_question("WebFetch", {"url": "https://example.com"}) is None
+    assert approval_question("mcp__db__run_query", {"sql": "drop table users"}) is None
+
+
+def test_approval_question_never_exceeds_the_limit():
+    exact = "a" * (100 - len("Bash: ") - len(" - reply yes or no"))
+    assert len(approval_question("Bash", {"command": exact})) == 100
+    assert approval_question("Bash", {"command": exact + "a"}) is None
+
+
+def test_parse_reply():
+    assert parse_reply("yes") == "allow"
+    assert parse_reply(" Y ") == "allow"
+    assert parse_reply("Yes.") == "allow"
+    assert parse_reply("NO") == "deny"
+    assert parse_reply("n") == "deny"
+    assert parse_reply("yes but only this once") is None
+    assert parse_reply("ok") is None
+    assert parse_reply("") is None
+
+
+def _msg(body, sender, ts, kind=1):
+    return {"body": body, "sender": {"accountId": sender}, "createdTimestamp": str(ts), "messageType": kind}
+
+
+def test_pick_reply_accepts_only_the_main_account_after_the_question():
+    asked = 1000
+    assert pick_reply([_msg("yes", "main", 1500)], "main", asked) == "allow"
+    assert pick_reply([_msg("yes", "helper", 1500)], "main", asked) is None
+    assert pick_reply([_msg("yes", "stranger", 1500)], "main", asked) is None
+    assert pick_reply([_msg("yes", "main", 900)], "main", asked) is None
+    assert pick_reply([_msg("yes", "main", 1000)], "main", asked) is None
+    assert pick_reply([_msg("yes", "main", 1500, kind=2006)], "main", asked) is None
+    assert pick_reply([], "main", asked) is None
+
+
+def test_pick_reply_uses_the_first_clear_answer():
+    newest_first = [_msg("yes", "main", 3000), _msg("no", "main", 2000), _msg("hmm", "main", 1500)]
+    assert pick_reply(newest_first, "main", 1000) == "deny"
+
+
+def test_pick_reply_survives_malformed_messages():
+    assert pick_reply([{"body": "yes"}, {"sender": None, "createdTimestamp": "x"}, _msg("no", "main", 2000)], "main", 1000) == "deny"
+
+
+def test_lock_allows_one_pending_question_at_a_time(tmp_path):
+    lock = tmp_path / "pending"
+    assert try_lock(lock, "session-a", now=100.0, max_age=210)
+    assert lock_owner(lock, now=150.0, max_age=210) == "session-a"
+    assert not try_lock(lock, "session-b", now=150.0, max_age=210)
+    release_lock(lock, "session-b")
+    assert lock_owner(lock, now=150.0, max_age=210) == "session-a"
+    release_lock(lock, "session-a")
+    assert lock_owner(lock, now=150.0, max_age=210) is None
+    assert try_lock(lock, "session-b", now=160.0, max_age=210)
+
+
+def test_stale_lock_is_taken_over(tmp_path):
+    lock = tmp_path / "pending"
+    assert try_lock(lock, "session-a", now=100.0, max_age=210)
+    assert lock_owner(lock, now=400.0, max_age=210) is None
+    assert try_lock(lock, "session-b", now=400.0, max_age=210)
+    assert lock_owner(lock, now=401.0, max_age=210) == "session-b"
+
+
+def test_permission_output_shapes():
+    assert permission_output("allow") == {
+        "hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}
+    }
+    assert permission_output("deny") == {
+        "hookSpecificOutput": {
+            "hookEventName": "PermissionRequest",
+            "decision": {"behavior": "deny", "message": "Denied from the PS5"},
+        }
+    }
+
+
+def test_same_session_takes_over_its_own_lock(tmp_path):
+    # after an approval at the keyboard the old waiter is still running; the session's
+    # next question must replace it, and the old waiter must not release the new lock
+    lock = tmp_path / "pending"
+    assert try_lock(lock, "s1:approval-1", now=100.0, max_age=210)
+    assert try_lock(lock, "s1:approval-2", now=110.0, max_age=210)
+    assert lock_owner(lock, now=111.0, max_age=210) == "s1:approval-2"
+    release_lock(lock, "s1:approval-1")
+    assert lock_owner(lock, now=111.0, max_age=210) == "s1:approval-2"
+    assert not try_lock(lock, "s2:approval-1", now=112.0, max_age=210)
+

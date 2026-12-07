@@ -22,6 +22,17 @@
           }
         ]
       }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 270,
+            "command": "uv run --quiet --no-config \"${CLAUDE_PLUGIN_ROOT}/scripts/couch_oncall.py\" --permission 2>/dev/null || true"
+          }
+        ]
+      }
     ]
   }
 }
