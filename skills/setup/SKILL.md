@@ -45,7 +45,9 @@ themselves in step 4.
    - Copy only the 64-character value between the quotes after `npsso`.
    - Save it by typing this in the Claude Code prompt (the `!` runs it as a
      shell command; the token comes from the clipboard, not the chat):
-     `! pbpaste > ~/.psn_npsso && chmod 600 ~/.psn_npsso`
+     - macOS: `! pbpaste > ~/.psn_npsso && chmod 600 ~/.psn_npsso`
+     - Windows: `! powershell.exe -NoProfile -Command Get-Clipboard > ~/.psn_npsso`
+     - Linux: `! xclip -o -selection clipboard > ~/.psn_npsso && chmod 600 ~/.psn_npsso`
 
 5. **Verify.** Run `SCRIPT --check`. Read the `helper account:` line **first**
    and compare it with the IDs from step 3.
@@ -85,19 +87,30 @@ themselves in step 4.
    `rm -f ~/.couch-oncall-mode`.
 
 8. **Approvals from the PS5 (optional).** Explain it and ask whether they want
-   it; the default is off.
-   - With it on, a permission prompt is sent to the PS5 as a question such as
-     `Bash: git push origin main - reply yes or no`, and replying `yes` or
-     `no` from the console answers it. The dialog on the computer stays open;
-     the first answer wins.
-   - Say the trade-offs plainly: the command text or file path goes through
-     Sony; file edits show only the path, so approving one is a blind yes; and
-     anyone who can send messages from their main PSN account could approve
-     commands on this computer.
+   it; the default is off. Do not switch it on without a clear yes.
+   - With it on, a permission prompt for a short shell command is sent to the
+     PS5 as a question such as `Bash: git push origin main - reply yes or no`.
+     Replying `yes` or `no` from the console answers it. The dialog on the
+     computer stays open; the first answer wins.
+   - Only short, single-line, plain commands are offered (60 characters for
+     the whole question). Everything else gets the normal pop-up.
+   - Say the trade-offs plainly:
+     - The command text goes through Sony even when the message mode is
+       `generic`, and a short command can contain a secret.
+     - Anyone who can send messages from their main PSN account could approve
+       commands on this computer. Recommend two-step verification on both the
+       main and the helper account.
+   - File edits are a separate, riskier choice: the pop-up shows only the
+     path, so approving one is a blind yes. Offer it only if they ask.
 
-   To switch it on run `echo on > ~/.couch-oncall-approvals`; for off run
-   `rm -f ~/.couch-oncall-approvals`. `SCRIPT --check` shows the current
-   state on its `approve from the PS5:` line.
+   Commands only: `echo on > ~/.couch-oncall-approvals`. Commands and file
+   edits: `echo on+files > ~/.couch-oncall-approvals`. Off:
+   `rm -f ~/.couch-oncall-approvals`. `SCRIPT --check` shows the state on its
+   `approve from the PS5:` line.
+
+   The account allowed to answer is remembered at the first question, in
+   `~/.couch-oncall-recipient`. If they later change their main account,
+   delete that file.
 
 9. **Wrap up.** Tell them:
    - Messages arrive only while their main account is online on a PS5.

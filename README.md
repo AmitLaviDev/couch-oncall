@@ -9,7 +9,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757" alt="Claude Code plugin">
-  <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="macOS">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey" alt="macOS and Windows">
   <img src="https://img.shields.io/badge/console-PS5-1f6feb" alt="PS5">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License">
 </p>
@@ -45,17 +45,11 @@ away, so it never slows Claude down.
 
 ## Requirements
 
-- macOS with [Claude Code](https://claude.com/claude-code) and
-  [`uv`](https://docs.astral.sh/uv/)
+- macOS or Windows, with [Claude Code](https://claude.com/claude-code) and
+  [`uv`](https://docs.astral.sh/uv/). Windows support is newer and less tested.
 - A PS5 and your normal PSN account
 - A second, free PSN account that does the sending (the setup walks you
   through it)
-
-**Platforms.** Tested on macOS only. Linux should work apart from the
-"token expired" notice, which uses a macOS command, but nobody has tried it.
-Windows is not supported yet: the hook command and the background worker rely
-on Unix shell and process features. The PlayStation side is plain Python, so
-a port is possible; it needs someone with a Windows machine to test it.
 
 ## Install
 
@@ -96,7 +90,7 @@ There are two message modes:
 
 | Mode | Message | What leaves your machine |
 |---|---|---|
-| `generic` (default) | `Claude finished` / `Claude needs you` | Nothing about your work |
+| `generic` (default) | `Claude finished` / `Claude needs you` | Nothing about your work (unless you switch on [approvals](#approve-from-the-couch)) |
 | `summary` | `my-repo: PR-134 is ready for review` | The folder name and a one-line summary written by Haiku |
 
 PSN messages are stored by Sony and also appear in the PS App. In `summary`
@@ -125,38 +119,58 @@ Reply `yes` (or `y`) and Claude Code runs it. Reply `no` (or `n`) and Claude is
 told it was denied. The dialog on your computer stays open the whole time, and
 whichever answer comes first wins.
 
-It is **off by default**. To switch it on or off:
+It is **off by default**:
 
 ```bash
-echo on > ~/.couch-oncall-approvals   # allow approvals from the PS5
-rm ~/.couch-oncall-approvals          # back to notifications only
+echo on > ~/.couch-oncall-approvals         # approve shell commands from the PS5
+echo on+files > ~/.couch-oncall-approvals   # also approve file edits (see below)
+rm ~/.couch-oncall-approvals                # back to notifications only
 ```
 
-How it behaves:
+### What you can approve
 
-- **You see what you approve.** A shell command is shown in full. If it does
-  not fit on one line of the pop-up, or contains line breaks or invisible
-  characters, no question is sent and you get the normal `Claude needs you`
-  pop-up instead.
-- **File edits show the path only**, for example `Edit: src/app.py`. The
-  change itself is not visible from the console, so a `yes` there is a blind
-  yes. Approve edits at your computer if you want to see them first.
-- **Other tools are never offered** for approval from the PS5.
-- **Only your main account counts**, and only a reply sent after the question.
-  Anything other than yes or no is ignored.
+- **Short, plain shell commands.** The whole question must fit in 60
+  characters, on one line, in plain ASCII, with no runs of spaces. The limit
+  is deliberately tight because the console may cut long pop-ups, and a `yes`
+  must never cover text you could not see.
+- **Nothing with unseen options.** A command that asks to run outside the
+  sandbox or in the background is not offered.
+- **File edits only with `on+files`**, and then you see the path only, for
+  example `Edit: src/app.py`. The change itself is not visible from the
+  console, so that `yes` is blind. A blind yes to a shell profile, a git hook
+  or a settings file can run code later. Leave this off unless you accept that.
+- **No other tools**, ever.
+
+Anything that is not offered gets the normal `Claude needs you` pop-up, and
+you approve it at the computer.
+
+### How an answer is matched
+
+- **Only your main account counts.** The account is remembered the first time
+  a question is sent (in `~/.couch-oncall-recipient`) and nobody else is
+  accepted afterwards. Delete that file if you change your main account.
+- **Only a reply sent after the question**, and only `yes`, `y`, `no` or `n`.
+  If you send both, `no` wins.
+- **Only while the question is the latest pop-up.** If another couch-oncall
+  message arrives after it, your reply is not used, because it is unclear
+  which pop-up you were answering. Approve at the computer instead.
 - **A `yes` approves that one action**, never "always allow".
 - **No reply within three minutes** changes nothing; the dialog on your
   computer is still waiting.
-- **One question at a time.** If a second session needs approval while a
-  question is pending, it only notifies.
-- **Only while you are online on a PS5**, like notifications.
+- **One question at a time.** While one is pending, including for up to three
+  minutes after you answered it at the keyboard, other sessions only notify.
+- **Only while you are online on a PS5**, like notifications. Replies typed in
+  the PS App on your phone count the same as replies from the console.
 
-Two things to weigh before switching it on:
+### Before you switch it on
 
-- The command text or file path is sent through PlayStation Network, in every
-  project where the plugin is active.
-- Anyone who can send messages from your main PSN account can approve commands
-  on your computer. Protect that account accordingly.
+- The command text (or file path) is sent through PlayStation Network and
+  stored by Sony, **even in `generic` mode**, in every project where the
+  plugin is active. A short command can contain a secret, such as a password
+  on the command line. The pop-up does not say which project it is from.
+- Anyone who can send messages from your main PSN account can approve
+  commands on your computer. Protect that account, and the helper account
+  too: use strong passwords and two-step verification on both.
 
 Free-text replies ("yes, and also add tests") are not supported. Claude does
 not treat text relayed by a plugin as coming from you, which is the right

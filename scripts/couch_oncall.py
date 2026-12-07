@@ -7,10 +7,11 @@
 import json
 import os
 import re
-import signal
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from collections.abc import Callable
@@ -22,13 +23,16 @@ WORKER_DEADLINE = 120  # seconds before a stuck background send is killed
 TOKEN_FILE = Path.home() / ".psn_npsso"
 LOG_FILE = Path.home() / ".couch-oncall.log"
 NAG_FILE = Path.home() / ".couch-oncall-nagged"
-APPROVALS_FILE = Path.home() / ".couch-oncall-approvals"  # contains "on" to opt in
+APPROVALS_FILE = Path.home() / ".couch-oncall-approvals"  # "on" = commands, "on+files" = file edits too
+PIN_FILE = Path.home() / ".couch-oncall-recipient"  # account id allowed to answer, fixed at first use
 LOCK_FILE = Path.home() / ".couch-oncall-pending"  # the one question currently awaiting a PS5 answer
 REPLY_WAIT = 180  # seconds to wait for an answer from the PS5
 POLL_SECONDS = 5
 LOCK_MAX_AGE = REPLY_WAIT + 30
 ASK_SUFFIX = " - reply yes or no"
 PATH_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
+APPROVAL_MAX_LEN = 60  # ponytail: conservative until the PS5 pop-up width is measured; raise once known
+SHOWN_BASH_KEYS = {"command", "description", "timeout"}  # any other option changes the action unseen
 MODE_FILE = Path.home() / ".couch-oncall-mode"  # contains "summary" to opt in
 
 
@@ -125,34 +129,39 @@ def event_text(event: dict, summarize: Callable[[str], str]) -> str | None:
     return headline or first_sentence(reply) or "Claude finished"
 
 
-def _switched_on(path: Path) -> bool:
+def approvals_mode(path: Path = APPROVALS_FILE) -> str:
+    """"off", "commands" (file contains on) or "files" (file contains on+files)."""
     try:
-        return path.read_text().strip() == "on"
+        return {"on": "commands", "on+files": "files"}.get(path.read_text().strip(), "off")
     except (OSError, UnicodeDecodeError):
-        return False
+        return "off"
 
 
-def approvals_on(path: Path = APPROVALS_FILE) -> bool:
-    return _switched_on(path)
-
-
-def approval_question(tool_name: str, tool_input: dict, limit: int = MAX_LEN) -> str | None:
+def approval_question(
+    tool_name: str, tool_input: dict, files: bool = False, limit: int = APPROVAL_MAX_LEN
+) -> str | None:
     """The question to show on the PS5, or None when remote approval must not be offered.
 
-    A command is only offered when all of it fits on one line of the pop-up: a cut-off,
-    multi-line or invisible-character command could hide the part that matters.
-    File tools show the path only; the change itself is not visible from the console.
+    Offered only when the pop-up shows everything that decides what runs: a short,
+    single-line, plain-ASCII command with no padding and no unseen options.
+    File tools show the path only, so they need the separate "on+files" opt-in.
     """
     if not isinstance(tool_input, dict):
         return None
     if tool_name == "Bash":
+        if not set(tool_input) <= SHOWN_BASH_KEYS:
+            return None  # e.g. dangerouslyDisableSandbox, run_in_background
         detail = tool_input.get("command")
-    elif tool_name in PATH_TOOLS:
+    elif tool_name in PATH_TOOLS and files:
         detail = tool_input.get("file_path") or tool_input.get("notebook_path")
     else:
         return None
-    if not isinstance(detail, str) or not detail.strip() or not detail.isprintable():
+    if not isinstance(detail, str) or not detail or detail != detail.strip():
         return None
+    if not (detail.isascii() and detail.isprintable()) or "  " in detail:
+        return None  # look-alike, invisible or blank characters; text pushed off screen
+    if ASK_SUFFIX.strip(" -") in detail.lower():
+        return None  # must not be able to fake the end of the question
     question = f"{tool_name}: {detail}{ASK_SUFFIX}"
     return question if len(question) <= limit else None
 
@@ -163,24 +172,43 @@ def parse_reply(body: str) -> str | None:
     return {"yes": "allow", "y": "allow", "no": "deny", "n": "deny"}.get(word)
 
 
-def _texts_from(messages: list, sender_id: str, after_ms: int) -> list[str]:
-    """Text messages from one account, newer than a timestamp, oldest first."""
-    found = []
-    for m in messages:
-        try:
-            if m.get("messageType") != 1 or m["sender"]["accountId"] != sender_id:
-                continue
-            stamp = int(m["createdTimestamp"])
-            if stamp > after_ms and isinstance(m.get("body"), str):
-                found.append((stamp, m["body"]))
-        except (AttributeError, KeyError, TypeError, ValueError):
-            continue
-    return [body for _, body in sorted(found)]
+def _stamp(message) -> int | None:
+    try:
+        return int(message["createdTimestamp"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _sender(message) -> str | None:
+    try:
+        return message["sender"]["accountId"]
+    except (KeyError, TypeError):
+        return None
 
 
 def pick_reply(messages: list, sender_id: str, after_ms: int) -> str | None:
-    """The first clear yes/no from the main account after the question."""
-    return next((d for d in map(parse_reply, _texts_from(messages, sender_id, after_ms)) if d), None)
+    """The main account's answer after the question. Any no wins over a yes."""
+    answers = set()
+    for m in messages:
+        stamp = _stamp(m)
+        if stamp is None or stamp <= after_ms or _sender(m) != sender_id:
+            continue
+        if m.get("messageType") == 1 and isinstance(m.get("body"), str):
+            answers.add(parse_reply(m["body"]))
+    return "deny" if "deny" in answers else "allow" if "allow" in answers else None
+
+
+def decide(messages: list, sender_id: str, asked_ms: int) -> str | None:
+    """"allow", "deny", "ambiguous" or None (keep waiting).
+
+    A yes is only trusted while our question is the last pop-up the helper sent;
+    if any other message followed it, the user may have been answering that one.
+    """
+    for m in messages:
+        stamp = _stamp(m)
+        if stamp is not None and stamp > asked_ms and _sender(m) != sender_id:
+            return "ambiguous"
+    return pick_reply(messages, sender_id, asked_ms)
 
 
 def permission_output(decision: str) -> dict:
@@ -190,11 +218,31 @@ def permission_output(decision: str) -> dict:
     return {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": body}}
 
 
+def recipient_pinned(path: Path, account_id: str) -> bool:
+    """Remember who may answer at the first question; refuse anyone else afterwards.
+
+    Without this, someone controlling the helper account could swap its friend
+    and receive, and answer, the questions themselves.
+    """
+    try:
+        return path.read_text().strip() == account_id
+    except FileNotFoundError:
+        path.write_text(account_id)
+        return True
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def _session_of(owner: str) -> str:
+    session, sep, _ = owner.rpartition(":approval-")
+    return session if sep else owner
+
+
 def lock_owner(path: Path, now: float, max_age: float) -> str | None:
-    """Who holds the pending-question lock ("session:what"), or None if free or stale."""
+    """Who holds the pending-question lock ("<session>:approval-<pid>"), or None if free or stale."""
     try:
         owner, stamp = path.read_text().split("\n")[:2]
-        return owner if now - float(stamp) <= max_age else None
+        return owner if 0 <= now - float(stamp) <= max_age else None
     except (OSError, ValueError, UnicodeDecodeError):
         return None
 
@@ -202,11 +250,11 @@ def lock_owner(path: Path, now: float, max_age: float) -> str | None:
 def try_lock(path: Path, owner: str, now: float, max_age: float) -> bool:
     """Take the lock unless another session holds it. A session may replace its own lock.
 
-    ponytail: check-then-write, not atomic; two sessions asking in the same instant
-    could both win. Use O_EXCL plus a takeover step if that ever matters.
+    ponytail: check-then-write, not atomic. Two sessions asking in the same instant can
+    both win; decide() then sees two pop-ups and answers neither, so the race is safe.
     """
     current = lock_owner(path, now, max_age)
-    if current and current.split(":")[0] != owner.split(":")[0]:
+    if current and _session_of(current) != _session_of(owner):
         return False
     path.write_text(f"{owner}\n{now}")
     return True
@@ -218,6 +266,13 @@ def release_lock(path: Path, owner: str) -> None:
             path.unlink()
     except (OSError, UnicodeDecodeError):
         pass
+
+
+def clear_session_lock(path: Path, session: str, now: float, max_age: float) -> None:
+    """Drop this session's older question: a new prompt means it has moved on."""
+    current = lock_owner(path, now, max_age)
+    if current and _session_of(current) == session:
+        release_lock(path, current)
 
 
 def hook_message(
@@ -248,7 +303,7 @@ def summarize(reply: str) -> str:
     # ponytail: first 4000 chars only; a headline rarely needs the tail of a long reply.
     out = subprocess.run(
         [
-            "claude", "-p", "--model", "haiku", "--no-session-persistence",
+            shutil.which("claude") or "claude", "-p", "--model", "haiku", "--no-session-persistence",
             "--output-format", "json",
             # a bare text-in, text-out call: no hooks, tools, MCP servers or skills
             "--settings", '{"disableAllHooks":true}',
@@ -260,6 +315,7 @@ def summarize(reply: str) -> str:
         input=reply[:4000],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=HAIKU_TIMEOUT,
         check=True,
         cwd=tempfile.gettempdir(),
@@ -298,29 +354,56 @@ def recipient(psn):
 
 
 def log(text: str) -> None:
-    with LOG_FILE.open("a") as f:
+    with LOG_FILE.open("a", encoding="utf-8") as f:
         f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
+
+
+def notify_desktop(text: str) -> None:
+    """Best-effort desktop notice on the computer; never raises."""
+    if sys.platform == "darwin":
+        cmd = ["osascript", "-e", f'display notification "{text}" with title "couch-oncall"']
+    elif sys.platform == "win32":
+        script = (
+            "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; "
+            "$n = New-Object System.Windows.Forms.NotifyIcon; "
+            "$n.Icon = [System.Drawing.SystemIcons]::Information; $n.Visible = $true; "
+            f"$n.ShowBalloonTip(10000, 'couch-oncall', '{text}', 'Info'); Start-Sleep 6; $n.Dispose()"
+        )
+        cmd = ["powershell", "-NoProfile", "-Command", script]
+    else:
+        cmd = ["notify-send", "couch-oncall", text]
+    try:
+        subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def report(exc: Exception) -> None:
     """A notifier must never disturb the session it reports on: log, and nag about the token once a day."""
     log(traceback.format_exc().strip().splitlines()[-1])
     if is_token_error(exc) and should_nag(NAG_FILE, time.strftime("%Y-%m-%d")):
-        subprocess.run(
-            ["osascript", "-e",
-             'display notification "PSN token expired - run /couch-oncall:setup" with title "couch-oncall"'],
-            check=False,
-        )
+        notify_desktop("PSN token expired - run /couch-oncall:setup")
+
+
+def read_event() -> dict:
+    return json.loads(sys.stdin.buffer.read().decode("utf-8"))  # Windows would guess a legacy code page
+
+
+def stop_after(seconds: int) -> None:
+    """Hard deadline for a worker (psnawp requests have no timeout). Works on Windows too."""
+    timer = threading.Timer(seconds, lambda: os._exit(0))
+    timer.daemon = True
+    timer.start()
 
 
 def pending_for(session: str) -> bool:
     owner = lock_owner(LOCK_FILE, time.time(), LOCK_MAX_AGE)
-    return bool(owner) and owner.split(":")[0] == session
+    return bool(owner) and _session_of(owner) == session
 
 
 def run_hook() -> None:
     try:
-        event = json.load(sys.stdin)
+        event = read_event()
         if generic_text(event) is None:
             return
         session = str(event.get("session_id") or "")
@@ -335,19 +418,20 @@ def run_hook() -> None:
         report(exc)
 
 
-def newest_stamp(group) -> int:
-    messages = group.get_conversation(limit=1).get("messages", [])
-    return int(messages[0]["createdTimestamp"]) if messages else 0
+def holds_lock(owner: str) -> bool:
+    return lock_owner(LOCK_FILE, time.time(), LOCK_MAX_AGE) == owner
 
 
-def wait_for(group, pick: Callable[[list], str | None], owner: str) -> str | None:
-    """Poll the thread until pick() finds an answer, the wait runs out, or the lock is lost."""
+def wait_for_answer(group, sender_id: str, asked_ms: int, owner: str) -> str | None:
+    """Poll the thread until there is an answer, the wait runs out, or the lock is lost."""
     deadline = time.time() + REPLY_WAIT
     while time.time() < deadline:
         time.sleep(POLL_SECONDS)
-        if lock_owner(LOCK_FILE, time.time(), LOCK_MAX_AGE) != owner:
+        if not holds_lock(owner):
             return None  # this session has since asked a newer question
-        found = pick(group.get_conversation(limit=10).get("messages", []))
+        found = decide(group.get_conversation(limit=10).get("messages", []), sender_id, asked_ms)
+        if found and not holds_lock(owner):
+            return None  # lost the lock while reading: the answer may be for the newer question
         if found:
             return found
     return None
@@ -357,25 +441,35 @@ def run_permission() -> None:
     """PermissionRequest hook: ask on the PS5 and print allow/deny. Silence means "no decision"."""
     owner = None
     try:
-        event = json.load(sys.stdin)
-        if not approvals_on():
+        event = read_event()
+        session = str(event.get("session_id") or "unknown")
+        clear_session_lock(LOCK_FILE, session, time.time(), LOCK_MAX_AGE)
+        mode = approvals_mode(APPROVALS_FILE)
+        if mode == "off":
             return
-        question = approval_question(str(event.get("tool_name") or ""), event.get("tool_input"))
+        question = approval_question(
+            str(event.get("tool_name") or ""), event.get("tool_input"), files=mode == "files"
+        )
         if question is None:
             return
-        owner = f"{event.get('session_id') or 'unknown'}:approval-{os.getpid()}"
+        owner = f"{session}:approval-{os.getpid()}"
         if not try_lock(LOCK_FILE, owner, time.time(), LOCK_MAX_AGE):
             owner = None
             return
         psn = psn_client()
         user = recipient(psn)
+        if not recipient_pinned(PIN_FILE, user.account_id):
+            raise RuntimeError(
+                f"approvals refused: the helper account's friend is not the account pinned in {PIN_FILE}"
+            )
         if not is_on_ps5(user.get_presence()):
             return
         group = psn.group(users_list=[user])
-        group.send_message(question)
-        asked = newest_stamp(group)
-        decision = wait_for(group, lambda msgs: pick_reply(msgs, user.account_id, asked), owner)
-        if decision:
+        if not holds_lock(owner):
+            return  # a newer question took over while we were logging in: do not send a stale one
+        asked = int(group.send_message(question)["createdTimestamp"])  # no timestamp, no decision
+        decision = wait_for_answer(group, user.account_id, asked, owner)
+        if decision in ("allow", "deny"):
             print(json.dumps(permission_output(decision)))
     except Exception as exc:
         report(exc)
@@ -397,7 +491,7 @@ def run_cli(args: list[str]) -> int:
             on = is_on_ps5(user.get_presence())
             print("on a PS5 right now:", "yes" if on else "no (messages are skipped until they are)")
             print("message mode:", read_mode())
-            print("approve from the PS5:", "on" if approvals_on() else "off")
+            print("approve from the PS5:", approvals_mode())
         return 0
     except Exception as exc:
         if is_token_error(exc):
@@ -407,17 +501,26 @@ def run_cli(args: list[str]) -> int:
         return 1
 
 
+# Keep the worker alive after the hook returns: its own session on Unix, a detached
+# windowless process on Windows.
+DETACHED = (
+    {"creationflags": 0x00000008 | 0x00000200 | 0x08000000}  # DETACHED_PROCESS | NEW_PROCESS_GROUP | NO_WINDOW
+    if sys.platform == "win32"
+    else {"start_new_session": True}
+)
+
+
 def main(argv: list[str]) -> int:
     if is_child():
         return 0
     if argv[:1] == ["--check"] or (argv[:1] == ["--test"] and len(argv) == 2):
         return run_cli(argv)
     if argv == ["--deliver"]:
-        signal.alarm(WORKER_DEADLINE)  # psnawp requests have no timeout of their own
+        stop_after(WORKER_DEADLINE)
         run_hook()
         return 0
     if argv == ["--permission"]:
-        signal.alarm(REPLY_WAIT + 60)
+        stop_after(REPLY_WAIT + 60)
         run_permission()
         return 0
     if argv:
@@ -430,7 +533,7 @@ def main(argv: list[str]) -> int:
         stdin=subprocess.PIPE,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        start_new_session=True,
+        **DETACHED,
     )
     worker.stdin.write(sys.stdin.buffer.read())
     worker.stdin.close()
