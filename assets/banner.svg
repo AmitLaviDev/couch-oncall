@@ -1,50 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="couch-oncall: a TV showing a game with a pop-up that says PR-134 is ready for review">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="couch-oncall: a TV showing a neon sunset over a city by the ocean, with a pop-up that says PR-134 is ready for review">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1b1140"/>
-      <stop offset="0.55" stop-color="#5a2a6e"/>
-      <stop offset="1" stop-color="#f0784a"/>
+      <stop offset="0" stop-color="#1d0b4f"/>
+      <stop offset="0.38" stop-color="#8a1f8f"/>
+      <stop offset="0.7" stop-color="#ff4f7b"/>
+      <stop offset="1" stop-color="#ffb347"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff27a"/>
+      <stop offset="0.55" stop-color="#ff9a3d"/>
+      <stop offset="1" stop-color="#ff2e88"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff5c8a"/>
+      <stop offset="0.35" stop-color="#7a1f8c"/>
+      <stop offset="1" stop-color="#160733"/>
     </linearGradient>
     <linearGradient id="toast" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#12141c" stop-opacity="0.96"/>
       <stop offset="1" stop-color="#1c2030" stop-opacity="0.96"/>
     </linearGradient>
     <clipPath id="screen"><rect x="40" y="30" width="1120" height="360" rx="18"/></clipPath>
+    <!-- sun with slits, as on a retro sunset -->
+    <mask id="slits">
+      <rect x="400" y="60" width="400" height="260" fill="#fff"/>
+      <rect x="400" y="196" width="400" height="5" fill="#000"/>
+      <rect x="400" y="214" width="400" height="7" fill="#000"/>
+      <rect x="400" y="234" width="400" height="9" fill="#000"/>
+      <rect x="400" y="255" width="400" height="11" fill="#000"/>
+    </mask>
+    <!-- one palm tree, drawn around its base at 0,0 -->
+    <g id="palm" fill="none" stroke="#12052b" stroke-linecap="round">
+      <path d="M0 0 C -6 -60 14 -120 4 -190" stroke-width="11"/>
+      <g stroke-width="9">
+        <path d="M4 -190 C -30 -215 -70 -205 -96 -172"/>
+        <path d="M4 -190 C -22 -232 -62 -246 -100 -232"/>
+        <path d="M4 -190 C 0 -236 -22 -262 -52 -274"/>
+        <path d="M4 -190 C 16 -236 44 -258 76 -262"/>
+        <path d="M4 -190 C 36 -226 76 -232 110 -212"/>
+        <path d="M4 -190 C 40 -206 78 -196 98 -164"/>
+      </g>
+    </g>
   </defs>
 
   <!-- TV -->
   <rect x="28" y="18" width="1144" height="384" rx="26" fill="#0b0c10"/>
   <g clip-path="url(#screen)">
-    <rect x="40" y="30" width="1120" height="360" fill="url(#sky)"/>
-    <!-- sun -->
-    <circle cx="600" cy="300" r="120" fill="#ffd27a" opacity="0.9"/>
-    <!-- far hills -->
-    <path d="M40 300 L190 215 L330 285 L470 200 L640 290 L800 210 L960 280 L1080 225 L1160 270 L1160 390 L40 390 Z" fill="#3a1d55"/>
-    <!-- near hills -->
-    <path d="M40 345 L220 275 L400 340 L560 290 L760 350 L930 295 L1160 345 L1160 390 L40 390 Z" fill="#1f1235"/>
-    <!-- road -->
-    <path d="M520 390 L590 318 L610 318 L680 390 Z" fill="#120a22"/>
-    <path d="M598 390 L600 322" stroke="#ffd27a" stroke-width="3" stroke-dasharray="14 12" opacity="0.7"/>
+    <rect x="40" y="30" width="1120" height="250" fill="url(#sky)"/>
+
     <!-- stars -->
-    <g fill="#ffffff" opacity="0.75">
-      <circle cx="120" cy="80" r="2"/><circle cx="300" cy="120" r="1.5"/><circle cx="470" cy="70" r="2"/>
-      <circle cx="560" cy="140" r="1.5"/><circle cx="210" cy="170" r="1.5"/><circle cx="90" cy="200" r="2"/>
+    <g fill="#ffffff" opacity="0.8">
+      <circle cx="110" cy="70" r="2"/><circle cx="250" cy="110" r="1.5"/><circle cx="390" cy="62" r="2"/>
+      <circle cx="520" cy="96" r="1.5"/><circle cx="180" cy="150" r="1.5"/><circle cx="330" cy="170" r="1.2"/>
     </g>
 
-    <!-- title -->
-    <text x="84" y="322" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="64" font-weight="800" fill="#ffffff">couch-oncall</text>
-    <text x="86" y="358" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" fill="#ffe3c2">Keep playing. Claude will tell you when it needs you.</text>
+    <!-- sun -->
+    <circle cx="600" cy="208" r="118" fill="url(#sun)" mask="url(#slits)"/>
+
+    <!-- skyline -->
+    <g fill="#2a0c4e">
+      <rect x="60" y="232" width="34" height="48"/><rect x="98" y="214" width="26" height="66"/>
+      <rect x="128" y="240" width="40" height="40"/><rect x="172" y="198" width="30" height="82"/>
+      <rect x="206" y="226" width="44" height="54"/><rect x="254" y="244" width="30" height="36"/>
+      <rect x="288" y="208" width="28" height="72"/><rect x="320" y="236" width="46" height="44"/>
+      <rect x="370" y="250" width="34" height="30"/>
+      <rect x="800" y="246" width="36" height="34"/><rect x="840" y="220" width="28" height="60"/>
+      <rect x="872" y="238" width="42" height="42"/><rect x="918" y="204" width="30" height="76"/>
+      <rect x="952" y="230" width="40" height="50"/><rect x="996" y="248" width="34" height="32"/>
+      <rect x="1034" y="216" width="28" height="64"/><rect x="1066" y="238" width="44" height="42"/>
+      <rect x="1114" y="226" width="46" height="54"/>
+    </g>
+    <!-- lit windows -->
+    <g fill="#ffd36e" opacity="0.85">
+      <rect x="104" y="224" width="4" height="5"/><rect x="113" y="238" width="4" height="5"/>
+      <rect x="179" y="210" width="4" height="5"/><rect x="189" y="226" width="4" height="5"/><rect x="179" y="244" width="4" height="5"/>
+      <rect x="294" y="220" width="4" height="5"/><rect x="304" y="240" width="4" height="5"/>
+      <rect x="846" y="232" width="4" height="5"/><rect x="925" y="216" width="4" height="5"/><rect x="935" y="236" width="4" height="5"/>
+      <rect x="1040" y="228" width="4" height="5"/><rect x="1050" y="248" width="4" height="5"/><rect x="1124" y="240" width="4" height="5"/>
+    </g>
+
+    <!-- ocean -->
+    <rect x="40" y="280" width="1120" height="110" fill="url(#sea)"/>
+    <g stroke="#ffd0a8" stroke-linecap="round" opacity="0.55">
+      <path d="M520 290 H680" stroke-width="3"/><path d="M545 301 H655" stroke-width="3"/>
+      <path d="M500 313 H700" stroke-width="2.5"/><path d="M560 326 H640" stroke-width="2.5"/>
+      <path d="M530 340 H670" stroke-width="2"/><path d="M575 356 H625" stroke-width="2"/>
+    </g>
+
+    <!-- palms, in front of the water -->
+    <use xlink:href="#palm" href="#palm" transform="translate(980 400)"/>
+    <use xlink:href="#palm" href="#palm" transform="translate(1092 408) scale(0.78)"/>
+    <use xlink:href="#palm" href="#palm" transform="translate(884 404) scale(-0.6 0.6)"/>
+
+    <!-- title: white with a neon pink offset -->
+    <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-style="italic" font-weight="900" font-size="68">
+      <text x="88" y="340" fill="#ff2e88">couch-oncall</text>
+      <text x="84" y="336" fill="#ffffff">couch-oncall</text>
+    </g>
+    <text x="88" y="372" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#8ff3ff">Keep playing. Claude will tell you when it needs you.</text>
 
     <!-- pop-up -->
     <g transform="translate(650 58)">
       <rect width="478" height="96" rx="16" fill="url(#toast)" stroke="#3b4260" stroke-width="1.5"/>
       <circle cx="50" cy="48" r="26" fill="#d97757"/>
-      <!-- speech bubble glyph -->
       <path d="M38 38 h24 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-12 l-7 6 v-6 h-5 a4 4 0 0 1 -4 -4 v-12 a4 4 0 0 1 4 -4 z" fill="#ffffff"/>
       <text x="92" y="42" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#9aa3c2">New message</text>
       <text x="92" y="70" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" fill="#ffffff">PR-134 is ready for review</text>
     </g>
   </g>
-  <!-- TV stand -->
-  <rect x="520" y="402" width="160" height="10" rx="5" fill="#0b0c10"/>
+
+  <!-- TV stand: a neck and a foot -->
+  <rect x="570" y="402" width="60" height="18" fill="#0b0c10"/>
+  <rect x="440" y="418" width="320" height="12" rx="6" fill="#0b0c10"/>
 </svg>

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="couch-oncall: a TV showing a game with a pop-up that says PR-134 is ready for review" width="820">
+  <img src="assets/banner.svg" alt="couch-oncall: a TV showing a neon sunset over a city by the ocean, with a pop-up that says PR-134 is ready for review" width="820">
 </p>
 
 <p align="center">
