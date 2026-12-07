@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 30,
+            "command": "uv run --quiet --no-config \"${CLAUDE_PLUGIN_ROOT}/scripts/couch_oncall.py\" >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 30,
+            "command": "uv run --quiet --no-config \"${CLAUDE_PLUGIN_ROOT}/scripts/couch_oncall.py\" >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ]
+  }
+}

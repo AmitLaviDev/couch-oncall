@@ -1,0 +1,4 @@
+.psn_npsso
+__pycache__/
+.pytest_cache/
+.venv/
