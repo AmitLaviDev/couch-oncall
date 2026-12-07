@@ -9,7 +9,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757" alt="Claude Code plugin">
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey" alt="macOS and Windows">
+  <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="macOS">
   <img src="https://img.shields.io/badge/console-PS5-1f6feb" alt="PS5">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License">
 </p>
@@ -45,8 +45,8 @@ away, so it never slows Claude down.
 
 ## Requirements
 
-- macOS or Windows, with [Claude Code](https://claude.com/claude-code) and
-  [`uv`](https://docs.astral.sh/uv/). Windows support is newer and less tested.
+- macOS, with [Claude Code](https://claude.com/claude-code) and
+  [`uv`](https://docs.astral.sh/uv/)
 - A PS5 and your normal PSN account
 - A second, free PSN account that does the sending (the setup walks you
   through it)

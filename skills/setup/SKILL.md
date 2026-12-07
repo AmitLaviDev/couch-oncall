@@ -46,7 +46,6 @@ themselves in step 4.
    - Save it by typing this in the Claude Code prompt (the `!` runs it as a
      shell command; the token comes from the clipboard, not the chat):
      - macOS: `! pbpaste > ~/.psn_npsso && chmod 600 ~/.psn_npsso`
-     - Windows: `! powershell.exe -NoProfile -Command Get-Clipboard > ~/.psn_npsso`
      - Linux: `! xclip -o -selection clipboard > ~/.psn_npsso && chmod 600 ~/.psn_npsso`
 
 5. **Verify.** Run `SCRIPT --check`. Read the `helper account:` line **first**
