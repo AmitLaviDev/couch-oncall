@@ -19,7 +19,8 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#what-it-sends-and-when">What it sends</a> ·
   <a href="#token-renewal">Token renewal</a> ·
-  <a href="#caveats">Caveats</a>
+  <a href="#caveats">Caveats</a> ·
+  <a href="#disclaimer">Disclaimer</a>
 </p>
 
 ---
@@ -140,6 +141,22 @@ Notifications, and allow pop-ups for Messages while playing.
   account is the one at risk, which is why it is separate from your main one.
 - A new PSN account must sign in on a console once before it may send
   messages.
+
+## Disclaimer
+
+This is a hobby project, provided as is and with no warranty, as the
+[license](LICENSE) says. You use it at your own risk.
+
+- It is not affiliated with, endorsed by, or supported by Sony Interactive
+  Entertainment or Anthropic. PlayStation, PS5 and PSN are trademarks of Sony
+  Interactive Entertainment; Claude is a trademark of Anthropic.
+- It talks to PlayStation Network through an unofficial API. That may break
+  Sony's terms of service, and Sony could restrict or ban an account that
+  uses it. The author takes no responsibility for banned accounts, lost data,
+  missed notifications, or anything else that follows from using it.
+- You are responsible for what you send. In `summary` mode, text about your
+  work leaves your machine; check that this is allowed before using it on
+  anything that is not yours to share.
 
 ## Development
 
