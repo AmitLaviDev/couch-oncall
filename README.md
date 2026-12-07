@@ -34,13 +34,9 @@ game, the same way it shows a message from a friend.
 
 ## How it works
 
-```
- Claude Code                couch-oncall                 PlayStation Network          PS5
- ───────────                ────────────                 ───────────────────          ───
- turn ends or      hook     are you online on a PS5?     message from your     pop-up over
- needs approval  ───────▶   no  → stay silent            helper account      ───────▶ your game
-                            yes → send a PSN message ──▶ to your main account
-```
+<p align="center">
+  <img src="assets/how-it-works.svg" alt="Claude Code fires a hook; couch-oncall checks you are online on a PS5 and sends a PSN message from your helper account; your PS5 shows a pop-up over the game" width="820">
+</p>
 
 A PS5 only shows pop-ups for messages from someone else, so a second, free PSN
 account does the sending. The hook hands off to a background worker straight

@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330" width="1200" height="330" role="img" aria-label="How couch-oncall works: Claude Code fires a hook, couch-oncall checks you are online on a PS5 and sends a PSN message from your helper account, and your PS5 shows a pop-up over the game">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d0b4f"/>
+      <stop offset="0.6" stop-color="#3a0f63"/>
+      <stop offset="1" stop-color="#5c1466"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff2e88"/>
+      <stop offset="0.5" stop-color="#ff9a3d"/>
+      <stop offset="1" stop-color="#8ff3ff"/>
+    </linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#ffd36e"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    .title { font-size: 23px; font-weight: 800; fill: #ffffff; }
+    .body { font-size: 17px; fill: #f3ddff; }
+    .dim { font-size: 16px; fill: #c9a8e6; }
+    .step { font-size: 15px; font-weight: 800; fill: #1d0b4f; }
+    .arrow { font-size: 15px; font-weight: 700; fill: #ffd36e; }
+    .card { fill: #16072f; fill-opacity: 0.82; stroke-width: 2.5; }
+  </style>
+
+  <rect width="1200" height="330" rx="20" fill="url(#bg)"/>
+  <rect x="40" y="292" width="1120" height="4" rx="2" fill="url(#line)" opacity="0.9"/>
+
+  <!-- 1 Claude Code -->
+  <rect class="card" x="36" y="62" width="236" height="196" rx="16" stroke="#ff2e88"/>
+  <circle cx="64" cy="92" r="15" fill="#ff2e88"/><text class="step" x="64" y="97" text-anchor="middle">1</text>
+  <text class="title" x="90" y="100">Claude Code</text>
+  <text class="body" x="58" y="146">A turn ends, or</text>
+  <text class="body" x="58" y="170">Claude needs</text>
+  <text class="body" x="58" y="194">your approval.</text>
+  <text class="dim" x="58" y="234">A hook fires.</text>
+
+  <!-- 2 couch-oncall -->
+  <rect class="card" x="328" y="62" width="256" height="196" rx="16" stroke="#ff9a3d"/>
+  <circle cx="356" cy="92" r="15" fill="#ff9a3d"/><text class="step" x="356" y="97" text-anchor="middle">2</text>
+  <text class="title" x="382" y="100">couch-oncall</text>
+  <text class="body" x="350" y="146">Are you online</text>
+  <text class="body" x="350" y="170">on a PS5?</text>
+  <text class="dim" x="350" y="206">No: stay silent.</text>
+  <text class="dim" x="350" y="230">Yes: send a message.</text>
+
+  <!-- 3 PSN -->
+  <rect class="card" x="640" y="62" width="256" height="196" rx="16" stroke="#ffd36e"/>
+  <circle cx="668" cy="92" r="15" fill="#ffd36e"/><text class="step" x="668" y="97" text-anchor="middle">3</text>
+  <text class="title" x="694" y="100">PSN</text>
+  <text class="body" x="662" y="146">A message from your</text>
+  <text class="body" x="662" y="170">helper account</text>
+  <text class="body" x="662" y="194">to your main one.</text>
+  <text class="dim" x="662" y="234">Like one from a friend.</text>
+
+  <!-- 4 PS5 -->
+  <rect class="card" x="952" y="62" width="212" height="196" rx="16" stroke="#8ff3ff"/>
+  <circle cx="980" cy="92" r="15" fill="#8ff3ff"/><text class="step" x="980" y="97" text-anchor="middle">4</text>
+  <text class="title" x="1006" y="100">Your PS5</text>
+  <text class="body" x="974" y="146">A pop-up over</text>
+  <text class="body" x="974" y="170">your game.</text>
+  <text class="dim" x="974" y="234">Keep playing.</text>
+
+  <!-- arrows -->
+  <g stroke="#ffd36e" stroke-width="3" fill="none" marker-end="url(#tip)">
+    <path d="M276 160 H322"/><path d="M588 160 H634"/><path d="M900 160 H946"/>
+  </g>
+  <text class="arrow" x="299" y="44" text-anchor="middle">hook</text>
+  <text class="arrow" x="611" y="44" text-anchor="middle">send</text>
+  <text class="arrow" x="923" y="44" text-anchor="middle">deliver</text>
+  <g stroke="#ffd36e" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.7">
+    <path d="M299 52 V150"/><path d="M611 52 V150"/><path d="M923 52 V150"/>
+  </g>
+</svg>
