@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 30,
+            "command": "uv run --quiet --no-config \"${PLUGIN_ROOT}/scripts/couch_oncall.py\" --agent codex >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 270,
+            "command": "uv run --quiet --no-config \"${PLUGIN_ROOT}/scripts/couch_oncall.py\" --permission --agent codex 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
+  }
+}

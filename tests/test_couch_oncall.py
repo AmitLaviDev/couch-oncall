@@ -23,6 +23,8 @@ from couch_oncall import (  # noqa: E402
     generic_text,
     headline_from_json,
     hook_message,
+    normalize,
+    split_agent,
     is_child,
     is_on_ps5,
     pick_recipient,
@@ -390,7 +392,7 @@ class FakeUser:
         return ON_PS5
 
 
-def _run_permission(monkeypatch, tmp_path, capsys, group, command="git push", mode="on", before_send=None):
+def _run_permission(monkeypatch, tmp_path, capsys, group, command="git push", mode="on", before_send=None, agent="claude"):
     class FakePSN:
         def group(self, users_list):
             if before_send:
@@ -408,7 +410,7 @@ def _run_permission(monkeypatch, tmp_path, capsys, group, command="git push", mo
     monkeypatch.setattr(co, "notify_desktop", lambda text: None)
     event = {"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": command}}
     monkeypatch.setattr(co, "read_event", lambda: event)
-    co.run_permission()
+    co.run_permission(agent)
     return capsys.readouterr().out
 
 
@@ -459,3 +461,56 @@ def test_flow_off_or_hidden_commands_send_nothing(monkeypatch, tmp_path, capsys)
     assert _run_permission(monkeypatch, tmp_path, capsys, group, mode="off") == ""
     assert _run_permission(monkeypatch, tmp_path, capsys, group, command="echo ok" + " " * 30 + ";rm -rf ~") == ""
     assert group.sent == []
+
+
+def test_other_agents_are_named_in_the_message():
+    stop = {"hook_event_name": "Stop", "agent": "Codex"}
+    note = {"hook_event_name": "Notification", "agent": "Codex"}
+    assert generic_text(stop) == "Codex finished"
+    assert generic_text(note) == "Codex needs you"
+    assert event_text(stop, lambda t: "") == "Codex finished"
+    assert event_text(note, lambda t: "") == "Codex needs you"
+
+
+def test_normalize_names_codex_and_leaves_claude_alone():
+    ev = {"hook_event_name": "Stop", "session_id": "s", "cwd": "/w", "last_assistant_message": "Done."}
+    assert normalize(dict(ev), "claude") == ev
+    assert normalize(dict(ev), "codex") == {**ev, "agent": "Codex"}
+
+
+def test_split_agent():
+    assert split_agent(["--deliver"]) == ("claude", ["--deliver"])
+    assert split_agent(["--permission", "--agent", "codex"]) == ("codex", ["--permission"])
+    assert split_agent(["--agent", "codex"]) == ("codex", [])
+    assert split_agent(["--agent", "nonsense"]) == (None, [])
+    assert split_agent(["--agent"]) == (None, [])
+
+
+def _detached(monkeypatch):
+    sent = []
+    monkeypatch.setattr(co, "detach", lambda payload, agent: sent.append((co.json.loads(payload), agent)))
+    return sent
+
+
+def test_codex_has_no_notification_event_so_an_unasked_approval_still_pings(monkeypatch, tmp_path, capsys):
+    sent = _detached(monkeypatch)
+    group = FakeGroup([])
+    assert _run_permission(monkeypatch, tmp_path, capsys, group, mode="off", agent="codex") == ""
+    assert group.sent == []
+    (event, agent), = sent
+    assert agent == "codex" and event["hook_event_name"] == "Notification" and event["session_id"] == "s1"
+    assert generic_text(normalize(event, agent)) == "Codex needs you"
+
+
+def test_codex_question_on_the_ps5_is_not_followed_by_a_second_pop_up(monkeypatch, tmp_path, capsys):
+    sent = _detached(monkeypatch)
+    group = FakeGroup([_msg("yes", "main", 2000)])
+    out = _run_permission(monkeypatch, tmp_path, capsys, group, agent="codex")
+    assert '"behavior": "allow"' in out and group.sent == ["Bash: git push - reply yes or no"]
+    assert sent == []
+
+
+def test_claude_relies_on_its_own_notification_hook(monkeypatch, tmp_path, capsys):
+    sent = _detached(monkeypatch)
+    assert _run_permission(monkeypatch, tmp_path, capsys, FakeGroup([]), mode="off") == ""
+    assert sent == []

@@ -11,6 +11,9 @@ plain language; assume they have never seen a login token.
 
 The script is `${CLAUDE_PLUGIN_ROOT}/scripts/couch_oncall.py`, called `SCRIPT`
 below. Run it as `uv run --quiet "SCRIPT" <arguments>`.
+If that path still shows a `${...}` placeholder (agents other than Claude Code
+do not fill it in), the script is `../../scripts/couch_oncall.py` relative to
+this file. The steps are the same for every agent.
 
 **Never ask the user to paste the token into the chat, and never read or print
 `~/.psn_npsso`.** It is a password for the helper account. They save it

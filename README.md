@@ -20,6 +20,7 @@
   <a href="#what-it-sends-and-when">What it sends</a> ·
   <a href="#approve-from-the-couch">Approve from the couch</a> ·
   <a href="#token-renewal">Token renewal</a> ·
+  <a href="#other-agents">Other agents</a> ·
   <a href="#caveats">Caveats</a> ·
   <a href="#disclaimer">Disclaimer</a>
 </p>
@@ -79,6 +80,40 @@ To try it for a single session without installing anything:
 git clone https://github.com/AmitLaviDev/couch-oncall
 claude --plugin-dir ./couch-oncall
 ```
+
+## Other agents
+
+couch-oncall started as a Claude Code plugin. Setup is the same everywhere
+(helper account, token in `~/.psn_npsso`); only the install differs. The pop-up
+names the agent, for example "Codex finished".
+
+### Codex
+
+Needs Codex CLI 0.124 or newer (hooks became stable there).
+
+```bash
+codex plugin marketplace add AmitLaviDev/couch-oncall
+codex plugin add couch-oncall@couch-oncall
+```
+
+Then, inside Codex:
+
+1. Run `/hooks` and trust the two couch-oncall hooks. Codex skips hooks you
+   have not reviewed, and asks again whenever the script changes.
+2. Ask it to "set up couch-oncall" and follow the steps.
+
+What is different from Claude Code:
+
+- Codex has no separate "waiting for you" event, so the "Codex needs you"
+  pop-up is sent from the approval hook.
+- [Approve from the couch](#approve-from-the-couch) works for shell commands
+  only. File edits always fall back to "Codex needs you".
+- Codex shows its own approval prompt only after the hook returns. With
+  approvals on, and while you are on the PS5, that can be up to three minutes.
+- Summary headlines are written by Claude Code's `claude` command when it is
+  installed. Without it you get the first sentence of Codex's reply.
+
+Built against the published Codex hook schema; not yet run end to end.
 
 ## What it sends, and when
 
