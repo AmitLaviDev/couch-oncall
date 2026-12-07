@@ -129,10 +129,10 @@ rm ~/.couch-oncall-approvals                # back to notifications only
 
 ### What you can approve
 
-- **Short, plain shell commands.** The whole question must fit in 60
-  characters, on one line, in plain ASCII, with no runs of spaces. The limit
-  is deliberately tight because the console may cut long pop-ups, and a `yes`
-  must never cover text you could not see.
+- **Short, plain shell commands.** The whole question must fit in 100
+  characters, on one line, in plain ASCII, with no runs of spaces. That is
+  what a PS5 pop-up was measured to show in full, and a `yes` must never
+  cover text you could not see.
 - **Nothing with unseen options.** A command that asks to run outside the
   sandbox or in the background is not offered.
 - **File edits only with `on+files`**, and then you see the path only, for

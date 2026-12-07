@@ -92,7 +92,7 @@ themselves in step 4.
      PS5 as a question such as `Bash: git push origin main - reply yes or no`.
      Replying `yes` or `no` from the console answers it. The dialog on the
      computer stays open; the first answer wins.
-   - Only short, single-line, plain commands are offered (60 characters for
+   - Only short, single-line, plain commands are offered (100 characters for
      the whole question). Everything else gets the normal pop-up.
    - Say the trade-offs plainly:
      - The command text goes through Sony even when the message mode is

@@ -31,7 +31,7 @@ POLL_SECONDS = 5
 LOCK_MAX_AGE = REPLY_WAIT + 30
 ASK_SUFFIX = " - reply yes or no"
 PATH_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
-APPROVAL_MAX_LEN = 60  # ponytail: conservative until the PS5 pop-up width is measured; raise once known
+APPROVAL_MAX_LEN = 100  # measured on a PS5 pop-up, 2026-12: 100 narrow or wide characters show in full
 SHOWN_BASH_KEYS = {"command", "description", "timeout"}  # any other option changes the action unseen
 MODE_FILE = Path.home() / ".couch-oncall-mode"  # contains "summary" to opt in
 
