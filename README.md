@@ -1,1 +1,148 @@
-# couch-oncall
+<p align="center">
+  <img src="assets/banner.svg" alt="couch-oncall: a TV showing a game with a pop-up that says PR-134 is ready for review" width="820">
+</p>
+
+<p align="center">
+  <b>Get a pop-up on your PS5 when Claude Code finishes or needs you.</b><br>
+  Keep playing until it does.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757" alt="Claude Code plugin">
+  <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="macOS">
+  <img src="https://img.shields.io/badge/console-PS5-1f6feb" alt="PS5">
+  <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License">
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#what-it-sends-and-when">What it sends</a> ·
+  <a href="#token-renewal">Token renewal</a> ·
+  <a href="#caveats">Caveats</a>
+</p>
+
+---
+
+You kick off a long task in Claude Code, pick up the controller, and then keep
+glancing at the laptop. couch-oncall ends the glancing: when a session stops
+or is blocked on a permission prompt, the console shows a pop-up over your
+game, the same way it shows a message from a friend.
+
+<!-- Demo video goes here: drag the file into the GitHub editor to get a link. -->
+
+## How it works
+
+```
+ Claude Code                couch-oncall                 PlayStation Network          PS5
+ ───────────                ────────────                 ───────────────────          ───
+ turn ends or      hook     are you online on a PS5?     message from your     pop-up over
+ needs approval  ───────▶   no  → stay silent            helper account      ───────▶ your game
+                            yes → send a PSN message ──▶ to your main account
+```
+
+A PS5 only shows pop-ups for messages from someone else, so a second, free PSN
+account does the sending. The hook hands off to a background worker straight
+away, so it never slows Claude down.
+
+## Requirements
+
+- macOS with [Claude Code](https://claude.com/claude-code) and
+  [`uv`](https://docs.astral.sh/uv/)
+- A PS5 and your normal PSN account
+- A second, free PSN account that does the sending (the setup walks you
+  through it)
+
+## Install
+
+In Claude Code:
+
+```
+/plugin marketplace add AmitLaviDev/couch-oncall
+/plugin install couch-oncall@couch-oncall
+/couch-oncall:setup
+```
+
+`/couch-oncall:setup` guides you through creating the helper account, saving
+its login token, and sending a test message.
+
+**Where it runs is your choice.** Installed as above it is active in every
+Claude Code session on the machine. To keep it to one project, install it from
+that project's folder with local scope instead:
+
+```bash
+claude plugin marketplace add AmitLaviDev/couch-oncall
+claude plugin install couch-oncall@couch-oncall --scope local
+```
+
+To try it for a single session without installing anything:
+
+```bash
+git clone https://github.com/AmitLaviDev/couch-oncall
+claude --plugin-dir ./couch-oncall
+```
+
+## What it sends, and when
+
+A message goes out when Claude finishes a turn or is waiting on a permission
+prompt, and **only while your main account is online on a PS5**. The rest of
+the time it stays silent.
+
+There are two message modes:
+
+| Mode | Message | What leaves your machine |
+|---|---|---|
+| `generic` (default) | `Claude finished` / `Claude needs you` | Nothing about your work |
+| `summary` | `my-repo: PR-134 is ready for review` | The folder name and a one-line summary written by Haiku |
+
+PSN messages are stored by Sony and also appear in the PS App. In `summary`
+mode a line about your work goes through Sony's servers, from every project
+you run Claude Code in. Leave it on `generic` if any of that work is private.
+
+To switch:
+
+```bash
+echo summary > ~/.couch-oncall-mode   # opt in to summaries
+rm ~/.couch-oncall-mode               # back to generic
+```
+
+## Token renewal
+
+The helper account's login token lasts about two months. When it expires you
+get a Mac notification saying so. Run `/couch-oncall:setup` again; it takes a
+minute.
+
+The token lives in `~/.psn_npsso` (readable only by you) and is never part of
+this repository.
+
+## Troubleshooting
+
+Run `/couch-oncall:setup` again. It checks the accounts, the token and whether
+your console is online, and sends a test message.
+
+Errors from the hook are written to `~/.couch-oncall.log`.
+
+From a clone of this repository you can also run the script directly:
+
+```bash
+uv run scripts/couch_oncall.py --check          # accounts, PS5 status, mode
+uv run scripts/couch_oncall.py --test "hello"   # send a message right now
+```
+
+No pop-up even though the test prints `sent`: on the PS5, open Settings,
+Notifications, and allow pop-ups for Messages while playing.
+
+## Caveats
+
+- This uses an **unofficial** PlayStation Network API through the
+  [PSNAWP](https://github.com/isFakeAccount/psnawp) library. Sony may change
+  or block it, and automated use may be against their terms. The helper
+  account is the one at risk, which is why it is separate from your main one.
+- A new PSN account must sign in on a console once before it may send
+  messages.
+
+## Development
+
+```bash
+uv run --with pytest --with 'psnawp>=3.1,<4' pytest tests -q
+```

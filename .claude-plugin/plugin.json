@@ -1,0 +1,8 @@
+{
+  "name": "couch-oncall",
+  "version": "0.1.0",
+  "description": "PS5 pop-up when Claude Code finishes or needs you, sent as a PSN message while you play",
+  "author": { "name": "AmitLaviDev" },
+  "repository": "https://github.com/AmitLaviDev/couch-oncall",
+  "keywords": ["hooks", "notifications", "ps5", "playstation"]
+}

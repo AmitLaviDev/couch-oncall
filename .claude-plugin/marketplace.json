@@ -1,0 +1,11 @@
+{
+  "name": "couch-oncall",
+  "owner": { "name": "AmitLaviDev" },
+  "plugins": [
+    {
+      "name": "couch-oncall",
+      "source": "./",
+      "description": "PS5 pop-up when Claude Code finishes or needs you, sent as a PSN message while you play"
+    }
+  ]
+}
