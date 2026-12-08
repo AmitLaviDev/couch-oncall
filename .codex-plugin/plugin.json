@@ -1,0 +1,11 @@
+{
+  "name": "couch-oncall",
+  "version": "0.1.0",
+  "description": "PS5 pop-up when your coding agent finishes or needs you, sent as a PSN message while you play",
+  "author": { "name": "AmitLaviDev" },
+  "repository": "https://github.com/AmitLaviDev/couch-oncall",
+  "license": "Apache-2.0",
+  "keywords": ["hooks", "notifications", "ps5", "playstation"],
+  "skills": "./skills/",
+  "hooks": "./hooks/codex-hooks.json"
+}

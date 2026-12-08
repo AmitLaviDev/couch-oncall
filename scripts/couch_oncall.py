@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["psnawp>=3.1,<4"]
 # ///
-"""couch-oncall: PSN message to your PS5 when Claude Code finishes or is blocked."""
+"""couch-oncall: PSN message to your PS5 when your coding agent finishes or is blocked."""
 
 import json
 import os
@@ -75,7 +75,28 @@ def headline_from_json(stdout: str) -> str:
 
 def generic_text(event: dict) -> str | None:
     """Fixed wording that says nothing about the work; None for ignored events."""
-    return {"Stop": "Claude finished", "Notification": "Claude needs you"}.get(event.get("hook_event_name"))
+    who = event.get("agent") or "Claude"  # set by normalize() for other agents
+    return {"Stop": f"{who} finished", "Notification": f"{who} needs you"}.get(event.get("hook_event_name"))
+
+
+AGENTS = {"claude": "Claude", "codex": "Codex"}  # name on the command line -> name in the pop-up
+NO_NOTIFICATION = {"codex"}  # agents with no "waiting for approval" notification event of their own
+
+
+def normalize(event: dict, agent: str) -> dict:
+    """Another agent's hook payload, reshaped to Claude Code's. Codex already uses the same fields."""
+    if agent != "claude":
+        event["agent"] = AGENTS[agent]
+    return event
+
+
+def split_agent(argv: list[str]) -> tuple[str | None, list[str]]:
+    """Takes `--agent NAME` out of the arguments. The agent is None when the name is missing or unknown."""
+    if "--agent" not in argv:
+        return "claude", argv
+    i = argv.index("--agent")
+    name = argv[i + 1] if i + 1 < len(argv) else None
+    return (name if name in AGENTS else None), argv[:i] + argv[i + 2 :]
 
 
 def is_child() -> bool:
@@ -116,17 +137,17 @@ def event_text(event: dict, summarize: Callable[[str], str]) -> str | None:
     """Headline for a hook event, or None for events we ignore."""
     kind = event.get("hook_event_name")
     if kind == "Notification":
-        return clean_headline(event.get("message") or "") or "Claude needs you"
+        return clean_headline(event.get("message") or "") or generic_text(event)
     if kind != "Stop":
         return None
     reply = (event.get("last_assistant_message") or "").strip()
     if not reply:
-        return "Claude finished"
+        return generic_text(event)
     try:
         headline = clean_headline(summarize(reply))
     except Exception:  # timeout, missing CLI, non-zero exit: fall back
         headline = ""
-    return headline or first_sentence(reply) or "Claude finished"
+    return headline or first_sentence(reply) or generic_text(event)
 
 
 def approvals_mode(path: Path = APPROVALS_FILE) -> str:
@@ -401,9 +422,9 @@ def pending_for(session: str) -> bool:
     return bool(owner) and _session_of(owner) == session
 
 
-def run_hook() -> None:
+def run_hook(agent: str = "claude") -> None:
     try:
-        event = read_event()
+        event = normalize(read_event(), agent)
         if generic_text(event) is None:
             return
         session = str(event.get("session_id") or "")
@@ -437,11 +458,17 @@ def wait_for_answer(group, sender_id: str, asked_ms: int, owner: str) -> str | N
     return None
 
 
-def run_permission() -> None:
-    """PermissionRequest hook: ask on the PS5 and print allow/deny. Silence means "no decision"."""
+def run_permission(agent: str = "claude") -> None:
+    """PermissionRequest hook: ask on the PS5 and print allow/deny. Silence means "no decision".
+
+    Claude Code separately fires a Notification when its prompt appears. Agents that do not
+    (NO_NOTIFICATION) get a plain "needs you" from here whenever no question was put to the PS5.
+    """
     owner = None
+    ping = False
     try:
         event = read_event()
+        ping = agent in NO_NOTIFICATION
         session = str(event.get("session_id") or "unknown")
         clear_session_lock(LOCK_FILE, session, time.time(), LOCK_MAX_AGE)
         mode = approvals_mode(APPROVALS_FILE)
@@ -466,16 +493,21 @@ def run_permission() -> None:
             return
         group = psn.group(users_list=[user])
         if not holds_lock(owner):
+            ping = False  # its pop-up would make the newer question ambiguous
             return  # a newer question took over while we were logging in: do not send a stale one
+        ping = False
         asked = int(group.send_message(question)["createdTimestamp"])  # no timestamp, no decision
         decision = wait_for_answer(group, user.account_id, asked, owner)
         if decision in ("allow", "deny"):
             print(json.dumps(permission_output(decision)))
     except Exception as exc:
+        ping = False
         report(exc)
     finally:
         if owner:
             release_lock(LOCK_FILE, owner)
+        if ping:
+            detach(json.dumps({**event, "hook_event_name": "Notification"}).encode(), agent)
 
 
 def run_cli(args: list[str]) -> int:
@@ -510,33 +542,48 @@ DETACHED = (
 )
 
 
-def main(argv: list[str]) -> int:
-    if is_child():
-        return 0
-    if argv[:1] == ["--check"] or (argv[:1] == ["--test"] and len(argv) == 2):
-        return run_cli(argv)
-    if argv == ["--deliver"]:
-        stop_after(WORKER_DEADLINE)
-        run_hook()
-        return 0
-    if argv == ["--permission"]:
-        stop_after(REPLY_WAIT + 60)
-        run_permission()
-        return 0
-    if argv:
-        print('usage: couch_oncall.py [--check | --test "<text>"]  (no arguments: hook mode, JSON on stdin)')
-        return 2
-    # Hook mode: hand the event to a detached copy and return at once, so the
-    # session is never delayed and a headless run cannot kill the send at exit.
+USAGE = (
+    'usage: couch_oncall.py [--check | --test "<text>"]  (no arguments: hook mode, JSON on stdin)\n'
+    f"       hook mode takes --agent {'|'.join(AGENTS)} (default claude)"
+)
+
+
+def detach(payload: bytes, agent: str) -> None:
+    """Hand a hook event to a background copy that outlives this process."""
     worker = subprocess.Popen(
-        [sys.executable, __file__, "--deliver"],
+        [sys.executable, __file__, "--deliver", "--agent", agent],
         stdin=subprocess.PIPE,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         **DETACHED,
     )
-    worker.stdin.write(sys.stdin.buffer.read())
+    worker.stdin.write(payload)
     worker.stdin.close()
+
+
+def main(argv: list[str]) -> int:
+    if is_child():
+        return 0
+    agent, argv = split_agent(argv)
+    if agent is None:
+        print(USAGE)
+        return 2
+    if argv[:1] == ["--check"] or (argv[:1] == ["--test"] and len(argv) == 2):
+        return run_cli(argv)
+    if argv == ["--deliver"]:
+        stop_after(WORKER_DEADLINE)
+        run_hook(agent)
+        return 0
+    if argv == ["--permission"]:
+        stop_after(REPLY_WAIT + 60)
+        run_permission(agent)
+        return 0
+    if argv:
+        print(USAGE)
+        return 2
+    # Hook mode: hand the event to a detached copy and return at once, so the
+    # session is never delayed and a headless run cannot kill the send at exit.
+    detach(sys.stdin.buffer.read(), agent)
     return 0
 
 
