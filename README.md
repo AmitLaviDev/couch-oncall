@@ -3,56 +3,72 @@
 </p>
 
 <p align="center">
-  <b>Get a pop-up on your PS5 when Claude Code finishes or needs you.</b><br>
+  <b>Get a pop-up on your PS5 when your coding agent finishes or needs you.</b><br>
   Keep playing until it does.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757" alt="Claude Code plugin">
+  <img src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Grok%20Build%20%C2%B7%20Cursor-d97757" alt="Agents: Claude Code, Codex, Grok Build, Cursor">
   <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="macOS">
   <img src="https://img.shields.io/badge/console-PS5-1f6feb" alt="PS5">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License">
 </p>
 
 <p align="center">
+  <a href="#works-with">Works with</a> ·
   <a href="#install">Install</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#what-it-sends-and-when">What it sends</a> ·
   <a href="#approve-from-the-couch">Approve from the couch</a> ·
   <a href="#token-renewal">Token renewal</a> ·
-  <a href="#other-agents">Other agents</a> ·
   <a href="#caveats">Caveats</a> ·
   <a href="#disclaimer">Disclaimer</a>
 </p>
 
 ---
 
-You kick off a long task in Claude Code, pick up the controller, and then keep
+You kick off a long task in your coding agent, pick up the controller, and then keep
 glancing at the laptop. couch-oncall ends the glancing: when a session stops
 or is blocked on a permission prompt, the console shows a pop-up over your
 game, the same way it shows a message from a friend.
 
 <!-- Demo video goes here: drag the file into the GitHub editor to get a link. -->
 
+## Works with
+
+| Agent | "Finished" | "Needs you" | Approve from the PS5 | Install |
+|---|---|---|---|---|
+| [Claude Code](#claude-code) | Yes | Yes | Shell commands, file edits | Plugin |
+| [Codex](#codex) | Yes | Yes | Shell commands | Plugin |
+| [Grok Build (terminal)](#grok-build-terminal) | Yes | Yes | No | One hook file |
+| [Cursor](#cursor-the-grok-build-desktop-app) | Yes | No | No | One hook file |
+
+The pop-up names the agent that sent it, for example "Codex finished".
+
 ## How it works
 
 <p align="center">
-  <img src="assets/how-it-works.svg" alt="Claude Code fires a hook; couch-oncall checks you are online on a PS5 and sends a PSN message from your helper account; your PS5 shows a pop-up over the game; optionally you reply yes or no and the answer goes back to Claude Code" width="820">
+  <img src="assets/how-it-works.svg" alt="Your coding agent fires a hook; couch-oncall checks you are online on a PS5 and sends a PSN message from your helper account; your PS5 shows a pop-up over the game; optionally you reply yes or no and the answer goes back to the agent" width="820">
 </p>
 
 A PS5 only shows pop-ups for messages from someone else, so a second, free PSN
 account does the sending. The hook hands off to a background worker straight
-away, so it never slows Claude down.
+away, so it never slows the agent down.
 
 ## Requirements
 
-- macOS, with [Claude Code](https://claude.com/claude-code) and
-  [`uv`](https://docs.astral.sh/uv/)
+- macOS, with [`uv`](https://docs.astral.sh/uv/) and one of the
+  [agents above](#works-with)
 - A PS5 and your normal PSN account
 - A second, free PSN account that does the sending (the setup walks you
   through it)
 
 ## Install
+
+Pick your agent. The PSN side (helper account, token in `~/.psn_npsso`) is set
+up once and shared by all of them.
+
+### Claude Code
 
 In Claude Code:
 
@@ -81,12 +97,6 @@ git clone https://github.com/AmitLaviDev/couch-oncall
 claude --plugin-dir ./couch-oncall
 ```
 
-## Other agents
-
-couch-oncall started as a Claude Code plugin. Setup is the same everywhere
-(helper account, token in `~/.psn_npsso`); only the install differs. The pop-up
-names the agent, for example "Codex finished".
-
 ### Codex
 
 Needs Codex CLI 0.124 or newer (hooks became stable there).
@@ -113,9 +123,10 @@ What is different from Claude Code:
 - Summary headlines are written by Claude Code's `claude` command when it is
   installed. Without it you get the first sentence of Codex's reply.
 
-Built against the published Codex hook schema; not yet run end to end.
+Checked with Codex CLI 0.174: the finished pop-up arrives. Approving from the
+PS5 has not been run live in Codex yet.
 
-### Grok Build
+### Grok Build (terminal)
 
 Clone the repo somewhere permanent, then point a Grok hook file at it:
 
@@ -148,9 +159,10 @@ What is different from Claude Code:
 - Summary headlines are written by Claude Code's `claude` command when it is
   installed. Without it you get the first sentence of Grok's reply.
 
-Built against Grok Build's hooks guide and source; not yet run end to end.
+Checked with the `grok` command: the hook fires and the event is read
+correctly.
 
-### Cursor
+### Cursor (the Grok Build desktop app)
 
 Clone the repo somewhere permanent and add a small hook script:
 
@@ -190,11 +202,12 @@ What is different from Claude Code:
   If nothing arrives, replace `uv` in the script with the full path from
   `which uv`.
 
-Built against Cursor's hooks reference; not yet run end to end.
+Checked with the desktop app, version 3.33: the hook fires and the event is
+read correctly.
 
 ## What it sends, and when
 
-A message goes out when Claude finishes a turn or is waiting on a permission
+A message goes out when the agent finishes a turn or is waiting on a permission
 prompt, and **only while your main account is online on a PS5**. The rest of
 the time it stays silent.
 
@@ -202,12 +215,12 @@ There are two message modes:
 
 | Mode | Message | What leaves your machine |
 |---|---|---|
-| `generic` (default) | `Claude finished` / `Claude needs you` | Nothing about your work (unless you switch on [approvals](#approve-from-the-couch)) |
+| `generic` (default) | `Claude finished` / `Claude needs you` (or `Codex`, `Grok`, `Cursor`) | Nothing about your work (unless you switch on [approvals](#approve-from-the-couch)) |
 | `summary` | `my-repo: PR-134 is ready for review` | The folder name and a one-line summary written by Haiku |
 
 PSN messages are stored by Sony and also appear in the PS App. In `summary`
 mode a line about your work goes through Sony's servers, from every project
-you run Claude Code in. Leave it on `generic` if any of that work is private.
+you run the agent in. Leave it on `generic` if any of that work is private.
 
 To switch:
 
@@ -218,8 +231,8 @@ rm ~/.couch-oncall-mode               # back to generic
 
 ## Approve from the couch
 
-When you really want to talk, go to Claude. For approvals, you can also reply
-from the PS5.
+When you really want to talk, go to the computer. For approvals, you can also
+reply from the PS5. This works in Claude Code and, for shell commands, in Codex.
 
 With approvals switched on, a permission prompt becomes a question on your TV:
 
@@ -227,8 +240,8 @@ With approvals switched on, a permission prompt becomes a question on your TV:
 Bash: git push origin main - reply yes or no
 ```
 
-Reply `yes` (or `y`) and Claude Code runs it. Reply `no` (or `n`) and Claude is
-told it was denied. The dialog on your computer stays open the whole time, and
+Reply `yes` (or `y`) and the agent runs it. Reply `no` (or `n`) and the agent
+is told it was denied. The dialog on your computer stays open the whole time, and
 whichever answer comes first wins.
 
 It is **off by default**:
@@ -284,15 +297,15 @@ you approve it at the computer.
   commands on your computer. Protect that account, and the helper account
   too: use strong passwords and two-step verification on both.
 
-Free-text replies ("yes, and also add tests") are not supported. Claude does
-not treat text relayed by a plugin as coming from you, which is the right
+Free-text replies ("yes, and also add tests") are not supported. An agent
+does not treat text relayed by a plugin as coming from you, which is the right
 call, so anything beyond yes or no still happens at the keyboard.
 
 ## Token renewal
 
 The helper account's login token lasts about two months. When it expires you
-get a Mac notification saying so. Run `/couch-oncall:setup` again; it takes a
-minute.
+get a Mac notification saying so. Run `/couch-oncall:setup` again (in other
+agents, ask for the couch-oncall setup); it takes a minute.
 
 The token lives in `~/.psn_npsso` (readable only by you) and is never part of
 this repository.
@@ -329,8 +342,9 @@ This is a hobby project, provided as is and with no warranty, as the
 [license](LICENSE) says. You use it at your own risk.
 
 - It is not affiliated with, endorsed by, or supported by Sony Interactive
-  Entertainment or Anthropic. PlayStation, PS5 and PSN are trademarks of Sony
-  Interactive Entertainment; Claude is a trademark of Anthropic.
+  Entertainment, Anthropic, or the maker of any other agent it works with.
+  PlayStation, PS5 and PSN are trademarks of Sony Interactive Entertainment;
+  Claude is a trademark of Anthropic. Other names belong to their owners.
 - It talks to PlayStation Network through an unofficial API. That may break
   Sony's terms of service, and Sony could restrict or ban an account that
   uses it. The author takes no responsibility for banned accounts, lost data,
