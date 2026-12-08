@@ -1,0 +1,37 @@
+name: Bug report
+description: Something does not arrive, or does the wrong thing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste your PSN token or account names. For a security problem, see SECURITY.md instead.
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options: [Claude Code, Codex, Grok Build (terminal), Cursor / Grok Build desktop app]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Agent version and macOS version
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of `uv run scripts/couch_oncall.py --check` (remove account names)
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Last lines of `~/.couch-oncall.log`
+      render: text

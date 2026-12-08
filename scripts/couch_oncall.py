@@ -394,14 +394,6 @@ def notify_desktop(text: str) -> None:
     """Best-effort desktop notice on the computer; never raises."""
     if sys.platform == "darwin":
         cmd = ["osascript", "-e", f'display notification "{text}" with title "couch-oncall"']
-    elif sys.platform == "win32":
-        script = (
-            "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; "
-            "$n = New-Object System.Windows.Forms.NotifyIcon; "
-            "$n.Icon = [System.Drawing.SystemIcons]::Information; $n.Visible = $true; "
-            f"$n.ShowBalloonTip(10000, 'couch-oncall', '{text}', 'Info'); Start-Sleep 6; $n.Dispose()"
-        )
-        cmd = ["powershell", "-NoProfile", "-Command", script]
     else:
         cmd = ["notify-send", "couch-oncall", text]
     try:
@@ -418,11 +410,11 @@ def report(exc: Exception) -> None:
 
 
 def read_event() -> dict:
-    return json.loads(sys.stdin.buffer.read().decode("utf-8"))  # Windows would guess a legacy code page
+    return json.loads(sys.stdin.buffer.read().decode("utf-8"))
 
 
 def stop_after(seconds: int) -> None:
-    """Hard deadline for a worker (psnawp requests have no timeout). Works on Windows too."""
+    """Hard deadline for a worker (psnawp requests have no timeout)."""
     timer = threading.Timer(seconds, lambda: os._exit(0))
     timer.daemon = True
     timer.start()
@@ -544,13 +536,8 @@ def run_cli(args: list[str]) -> int:
         return 1
 
 
-# Keep the worker alive after the hook returns: its own session on Unix, a detached
-# windowless process on Windows.
-DETACHED = (
-    {"creationflags": 0x00000008 | 0x00000200 | 0x08000000}  # DETACHED_PROCESS | NEW_PROCESS_GROUP | NO_WINDOW
-    if sys.platform == "win32"
-    else {"start_new_session": True}
-)
+# Keep the worker alive after the hook returns: it gets its own session.
+DETACHED = {"start_new_session": True}
 
 
 USAGE = (

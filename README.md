@@ -358,3 +358,6 @@ This is a hobby project, provided as is and with no warranty, as the
 ```bash
 uv run --with pytest --with 'psnawp>=3.1,<4' pytest tests -q
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and
+[SECURITY.md](SECURITY.md) to report a security problem.
