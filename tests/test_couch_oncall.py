@@ -374,6 +374,8 @@ ON_PS5 = {"basicPresence": {"primaryPlatformInfo": {"onlineStatus": "online", "p
 
 
 class FakeGroup:
+    group_id = "g1"
+
     def __init__(self, thread, sent_stamp="1000"):
         self.thread, self.sent_stamp, self.sent = thread, sent_stamp, []
 
@@ -394,13 +396,13 @@ class FakeUser:
 
 def _run_permission(monkeypatch, tmp_path, capsys, group, command="git push", mode="on", before_send=None, agent="claude"):
     class FakePSN:
-        def group(self, users_list):
+        def group(self, **how):
             if before_send:
                 before_send()
             return group
 
     (tmp_path / "approvals").write_text(mode)
-    for name in ("LOCK_FILE", "PIN_FILE", "LOG_FILE", "NAG_FILE"):
+    for name in ("LOCK_FILE", "PIN_FILE", "LOG_FILE", "NAG_FILE", "GROUP_FILE"):
         monkeypatch.setattr(co, name, tmp_path / name.lower())
     monkeypatch.setattr(co, "APPROVALS_FILE", tmp_path / "approvals")
     monkeypatch.setattr(co, "POLL_SECONDS", 0)
@@ -570,3 +572,28 @@ def test_grok_terminal_running_the_cursor_hook_file_does_not_notify_twice():
     grok_event = {"hookEventName": "stop", "hook_event_name": "Stop", "sessionId": "s1", "reason": "end_turn"}
     assert generic_text(normalize(dict(grok_event), "cursor")) is None
     assert generic_text(normalize(dict(grok_event), "grok")) == "Grok finished"
+
+
+def test_the_message_thread_is_created_once_and_then_reused(monkeypatch, tmp_path):
+    calls = []
+
+    class PSN:
+        def group(self, **how):
+            calls.append(how)
+            return FakeGroup([])
+
+    monkeypatch.setattr(co, "GROUP_FILE", tmp_path / "group")
+    user = FakeUser()
+    co.thread(PSN(), user)
+    co.thread(PSN(), user)
+    assert calls == [{"users_list": [user]}, {"group_id": "g1"}]  # PSN rate-limits creating a thread
+
+
+def test_a_saved_thread_is_not_used_for_a_different_recipient(tmp_path):
+    saved = tmp_path / "group"
+    saved.write_text("main g1")
+    assert co.cached_group(saved, "main") == "g1"
+    assert co.cached_group(saved, "someone-else") is None
+    saved.write_text("garbage")
+    assert co.cached_group(saved, "main") is None
+    assert co.cached_group(tmp_path / "missing", "main") is None

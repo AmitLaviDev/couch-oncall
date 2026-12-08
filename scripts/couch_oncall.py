@@ -25,6 +25,7 @@ LOG_FILE = Path.home() / ".couch-oncall.log"
 NAG_FILE = Path.home() / ".couch-oncall-nagged"
 APPROVALS_FILE = Path.home() / ".couch-oncall-approvals"  # "on" = commands, "on+files" = file edits too
 PIN_FILE = Path.home() / ".couch-oncall-recipient"  # account id allowed to answer, fixed at first use
+GROUP_FILE = Path.home() / ".couch-oncall-group"  # "account_id group_id" of the message thread, created once
 LOCK_FILE = Path.home() / ".couch-oncall-pending"  # the one question currently awaiting a PS5 answer
 REPLY_WAIT = 180  # seconds to wait for an answer from the PS5
 POLL_SECONDS = 5
@@ -250,6 +251,15 @@ def permission_output(decision: str) -> dict:
     return {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": body}}
 
 
+def cached_group(path: Path, account_id: str) -> str | None:
+    """The message thread id saved for this recipient, or None."""
+    try:
+        saved_for, group_id = path.read_text().split()
+    except (OSError, ValueError):
+        return None
+    return group_id if saved_for == account_id else None
+
+
 def recipient_pinned(path: Path, account_id: str) -> bool:
     """Remember who may answer at the first question; refuse anyone else afterwards.
 
@@ -371,7 +381,22 @@ def friends(psn) -> list:
 
 
 def send(psn, user, text: str) -> None:
-    psn.group(users_list=[user]).send_message(text)
+    thread(psn, user).send_message(text)
+
+
+def thread(psn, user):
+    """The message thread with the recipient.
+
+    PSN rate-limits creating a thread, and psnawp creates one on every
+    group(users_list=...) call, so create it once and reuse its id.
+    ponytail: a thread deleted on PSN is not detected; delete GROUP_FILE to make a new one.
+    """
+    group_id = cached_group(GROUP_FILE, user.account_id)
+    if group_id:
+        return psn.group(group_id=group_id)
+    group = psn.group(users_list=[user])
+    GROUP_FILE.write_text(f"{user.account_id} {group.group_id}")
+    return group
 
 
 def recipient(psn):
@@ -494,7 +519,7 @@ def run_permission(agent: str = "claude") -> None:
             )
         if not is_on_ps5(user.get_presence()):
             return
-        group = psn.group(users_list=[user])
+        group = thread(psn, user)
         if not holds_lock(owner):
             ping = False  # its pop-up would make the newer question ambiguous
             return  # a newer question took over while we were logging in: do not send a stale one
