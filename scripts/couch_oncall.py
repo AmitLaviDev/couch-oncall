@@ -79,7 +79,7 @@ def generic_text(event: dict) -> str | None:
     return {"Stop": f"{who} finished", "Notification": f"{who} needs you"}.get(event.get("hook_event_name"))
 
 
-AGENTS = {"claude": "Claude", "codex": "Codex", "grok": "Grok"}  # name on the command line -> name in the pop-up
+AGENTS = {"claude": "Claude", "codex": "Codex", "grok": "Grok", "cursor": "Cursor"}  # name on the command line -> name in the pop-up
 NO_NOTIFICATION = {"codex"}  # agents with no "waiting for approval" notification event of their own
 
 
@@ -93,6 +93,11 @@ def normalize(event: dict, agent: str) -> dict:
         stopped = event.get("hook_event_name") == "Stop"
         if event.get("subagentType") or (stopped and event.get("reason", "end_turn") != "end_turn"):
             event["hook_event_name"] = None  # a subagent's stop, or the extra Stop at session end
+    if agent == "cursor":  # its own event names, no cwd, no reply text; "aborted" means the user stopped it
+        done = event.get("hook_event_name") == "stop" and event.get("status") != "aborted"
+        event["hook_event_name"] = "Stop" if done else None
+        event.setdefault("session_id", event.get("conversation_id"))
+        event.setdefault("cwd", next(iter(event.get("workspace_roots") or []), None))
     return event
 
 
