@@ -317,6 +317,10 @@ your console is online, and sends a test message.
 
 Errors from the hook are written to `~/.couch-oncall.log`.
 
+The message thread is created once and remembered in `~/.couch-oncall-group`.
+If you delete the conversation on PSN and messages stop arriving, delete that
+file so a new thread is made.
+
 From a clone of this repository you can also run the script directly:
 
 ```bash
