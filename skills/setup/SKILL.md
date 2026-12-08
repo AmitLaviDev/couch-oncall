@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up or repair couch-oncall, the PS5 notifier for Claude Code. Use when the user runs /couch-oncall:setup, wants PS5 notifications working, sees "PSN token expired", or wants to change what the PS5 message says.
+description: Set up or repair couch-oncall, the PS5 notifier for coding agents (Claude Code, Codex, Grok Build, Cursor). Use when the user runs /couch-oncall:setup, wants PS5 notifications working, sees "PSN token expired", or wants to change what the PS5 message says.
 ---
 
 # couch-oncall setup
@@ -47,7 +47,9 @@ themselves in step 4.
    - In the same window, open `https://ca.account.sony.com/api/v1/ssocookie`.
    - Copy only the 64-character value between the quotes after `npsso`.
    - Save it by typing this in the Claude Code prompt (the `!` runs it as a
-     shell command; the token comes from the clipboard, not the chat):
+     shell command; the token comes from the clipboard, not the chat). In
+     any other agent, have them run the same command without the `!` in
+     their own terminal:
      - macOS: `! pbpaste > ~/.psn_npsso && chmod 600 ~/.psn_npsso`
      - Linux: `! xclip -o -selection clipboard > ~/.psn_npsso && chmod 600 ~/.psn_npsso`
 
@@ -80,8 +82,8 @@ themselves in step 4.
 
 7. **Message mode.** Ask which they want, and be plain about the trade-off:
    - **Generic (default, private):** the message is only "Claude finished" or
-     "Claude needs you".
-   - **Summary:** the folder name plus a one-line summary of what Claude did.
+     "Claude needs you", with the name of the agent that sent it.
+   - **Summary:** the folder name plus a one-line summary of what the agent did.
      This text is stored by Sony, shows in the PS App, and applies to every
      project, including work repositories.
 

@@ -562,3 +562,11 @@ def test_cursor_aborted_runs_and_other_events_are_ignored():
 def test_cursor_without_a_workspace_still_works():
     event = normalize({**CURSOR_STOP, "workspace_roots": []}, "cursor")
     assert hook_message(event, "generic", lambda: True, lambda t: "") == "Cursor finished"
+
+
+def test_grok_terminal_running_the_cursor_hook_file_does_not_notify_twice():
+    # Grok's terminal agent also loads ~/.cursor/hooks.json. It sends its own event shape
+    # (captured from grok on 2026-12-08), which the cursor reader must ignore.
+    grok_event = {"hookEventName": "stop", "hook_event_name": "Stop", "sessionId": "s1", "reason": "end_turn"}
+    assert generic_text(normalize(dict(grok_event), "cursor")) is None
+    assert generic_text(normalize(dict(grok_event), "grok")) == "Grok finished"

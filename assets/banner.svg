@@ -97,7 +97,7 @@
       <text x="88" y="340" fill="#ff2e88">couch-oncall</text>
       <text x="84" y="336" fill="#ffffff">couch-oncall</text>
     </g>
-    <text x="88" y="372" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#8ff3ff">Keep playing. Claude will tell you when it needs you.</text>
+    <text x="88" y="372" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#8ff3ff">Keep playing. Your agent will tell you when it needs you.</text>
 
     <!-- pop-up -->
     <g transform="translate(650 58)">
