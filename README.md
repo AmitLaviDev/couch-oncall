@@ -115,6 +115,41 @@ What is different from Claude Code:
 
 Built against the published Codex hook schema; not yet run end to end.
 
+### Grok Build
+
+Clone the repo somewhere permanent, then point a Grok hook file at it:
+
+```bash
+git clone https://github.com/AmitLaviDev/couch-oncall ~/couch-oncall
+mkdir -p ~/.grok/hooks
+cat > ~/.grok/hooks/couch-oncall.json <<'JSON'
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [{ "type": "command", "timeout": 30,
+        "command": "uv run --quiet --no-config \"$HOME/couch-oncall/scripts/couch_oncall.py\" --agent grok >/dev/null 2>&1 || true" }] }
+    ],
+    "Notification": [
+      { "matcher": "permission_prompt",
+        "hooks": [{ "type": "command", "timeout": 30,
+        "command": "uv run --quiet --no-config \"$HOME/couch-oncall/scripts/couch_oncall.py\" --agent grok >/dev/null 2>&1 || true" }] }
+    ]
+  }
+}
+JSON
+```
+
+For the PSN setup, ask Grok to follow `~/couch-oncall/skills/setup/SKILL.md`.
+
+What is different from Claude Code:
+
+- Notifications only. Grok's hooks cannot answer an approval prompt, so
+  [Approve from the couch](#approve-from-the-couch) is not available.
+- Summary headlines are written by Claude Code's `claude` command when it is
+  installed. Without it you get the first sentence of Grok's reply.
+
+Built against Grok Build's hooks guide and source; not yet run end to end.
+
 ## What it sends, and when
 
 A message goes out when Claude finishes a turn or is waiting on a permission

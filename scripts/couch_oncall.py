@@ -79,7 +79,7 @@ def generic_text(event: dict) -> str | None:
     return {"Stop": f"{who} finished", "Notification": f"{who} needs you"}.get(event.get("hook_event_name"))
 
 
-AGENTS = {"claude": "Claude", "codex": "Codex"}  # name on the command line -> name in the pop-up
+AGENTS = {"claude": "Claude", "codex": "Codex", "grok": "Grok"}  # name on the command line -> name in the pop-up
 NO_NOTIFICATION = {"codex"}  # agents with no "waiting for approval" notification event of their own
 
 
@@ -87,6 +87,12 @@ def normalize(event: dict, agent: str) -> dict:
     """Another agent's hook payload, reshaped to Claude Code's. Codex already uses the same fields."""
     if agent != "claude":
         event["agent"] = AGENTS[agent]
+    if agent == "grok":  # Grok Build: camelCase keys, plus Stop events that are not the end of a turn
+        event.setdefault("session_id", event.get("sessionId"))
+        event.setdefault("last_assistant_message", event.get("lastAssistantMessage"))
+        stopped = event.get("hook_event_name") == "Stop"
+        if event.get("subagentType") or (stopped and event.get("reason", "end_turn") != "end_turn"):
+            event["hook_event_name"] = None  # a subagent's stop, or the extra Stop at session end
     return event
 
 

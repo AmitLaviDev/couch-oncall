@@ -514,3 +514,26 @@ def test_claude_relies_on_its_own_notification_hook(monkeypatch, tmp_path, capsy
     sent = _detached(monkeypatch)
     assert _run_permission(monkeypatch, tmp_path, capsys, FakeGroup([]), mode="off") == ""
     assert sent == []
+
+
+GROK_STOP = {
+    "hookEventName": "stop", "hook_event_name": "Stop", "sessionId": "g1", "cwd": "/w/app",
+    "reason": "end_turn", "stopHookActive": False, "lastAssistantMessage": "Tests pass. Ready to merge.",
+}
+
+
+def test_grok_payload_is_reshaped_to_claude_fields():
+    event = normalize(dict(GROK_STOP), "grok")
+    assert event["session_id"] == "g1" and event["last_assistant_message"] == "Tests pass. Ready to merge."
+    assert generic_text(event) == "Grok finished"
+    assert hook_message(event, "summary", lambda: True, lambda t: "") == "app: Tests pass."
+
+
+def test_grok_permission_notification():
+    note = {"hook_event_name": "Notification", "sessionId": "g1", "notificationType": "permission_prompt"}
+    assert generic_text(normalize(note, "grok")) == "Grok needs you"
+
+
+def test_grok_subagent_and_session_end_stops_are_ignored():
+    assert generic_text(normalize({**GROK_STOP, "subagentType": "explore"}, "grok")) is None
+    assert generic_text(normalize({**GROK_STOP, "reason": "session_end"}, "grok")) is None
